@@ -42,4 +42,7 @@ if __name__=='__main__':
   elif x is None:assert y is None
   else:assert np.allclose(x,y,atol=1e-10)
  equal(v,ref)
- print('OK',v['all']['comparisons']['lora'])
+ print('All saved statistics match.')
+ for key in ('wide', 'rose', 'propainter', 'hint_lora', 'hint_corrected'):
+  info=v['all']['comparisons']['full'][key]
+  print(f"Full vs {key}: {info['gain']:.3f}% reduction, {info['wins']}/{info['n']} clips")

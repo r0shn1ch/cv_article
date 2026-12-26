@@ -78,7 +78,7 @@ def vord():
     print("Temporal", motion.round(5))
     a, b = [vector(data[k], "mask") for k in ("full", "wide")]
     print("Median per-video gain", np.median(100 * (1 - a / b)))
-    for i, g in [(36, 45.9), (26, 58.3)]:
+    for i, g in [(36, 45.9), (5, 47.0), (45, 50.3)]:
         assert abs(100 * (1 - a[i] / b[i]) - g) < 0.05
     active = [v for v in read("vord036_frames") if int(v["pixels"]) > 0]
     assert len(active) == 29 and np.all(vector(active, "full") < vector(active, "casper"))
