@@ -1,5 +1,8 @@
-﻿"""Differentiable object-level loss. Segmentation inputs optional. No thresholded predictions for training."""
-from paired9 import paired
+"""Differentiable object-level loss. Segmentation inputs optional. No thresholded predictions for training."""
+if __package__:
+ from .paired9 import paired
+else:
+ from paired9 import paired
 import torch
 import torch.nn.functional as F
 def rim(m):
@@ -25,4 +28,3 @@ def loss14(p,y,inside,edges,tracks,frames,seg=None,*,direct=False,cap=.25):
  spatial=.35*c+.15*e+.2*(1+frames/33)*(.65*s+.35*b)
  temporal=cap*spatial*t/(spatial+t+1e-7)
  return spatial+temporal,torch.stack([c,e,s,b,t,spatial,temporal])
-

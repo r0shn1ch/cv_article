@@ -1,4 +1,7 @@
-from consensus import *
+if __package__:
+ from .consensus import *
+else:
+ from consensus import *
 alt=root/'quantiles'
 alt.mkdir(exist_ok=True)
 def gather(x,m,mats):
@@ -39,4 +42,3 @@ def work(i):
 if __name__=='__main__':
  with ThreadPoolExecutor(4) as q:list(q.map(work,range(50)))
  print('OK')
-
