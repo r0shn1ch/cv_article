@@ -1,7 +1,7 @@
 """Recreate three examples from the paper in Blender, and check mask geometry.
 
-Use a separate instance:
-blender -b --factory-startup -t 3 --python-exit-code 1 --python reproduce.py -- output
+Run in a separate instance.
+blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 1 --python reproduce.py -- output
 The output directory must be new or empty. No downloads or model required.
 """
 from pathlib import Path
@@ -214,6 +214,23 @@ def illustrate(stage, cam, overview, sid, out):
     stage.render.filepath = '//'+sid+'_'
 
 
+def portable_paths():
+    # Blender may keep fixed-length path buffers in the file after a shorter
+    # pathname replaces a longer one. Clear unused bytes before sharing.
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'FILE_BROWSER' and space.params:
+                    space.params.directory = b'/' * 1023
+                    space.params.directory = b'//'
+    for scene in bpy.data.scenes:
+        saved = scene.render.filepath
+        if not saved.startswith('//'):
+            raise ValueError('Expected a relative render path')
+        scene.render.filepath = '/' * 1023
+        scene.render.filepath = saved
+
+
 def main():
     if not bpy.app.background or '--factory-startup' not in sys.argv:
         raise RuntimeError('Run in an isolated background Blender with --factory-startup.')
@@ -254,6 +271,7 @@ def main():
                 view.shading.color_type = 'MATERIAL'
                 view.overlay.show_overlays = False
     if '--no-file' not in argv:
+        portable_paths()
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(out/'paired_scenes.blend'),compress=True)
     print('FINISHED',flush=True)

@@ -1,40 +1,44 @@
-# Обучение и восстановление видео
+# Training and video reconstruction
 
-Для проверки чисел в статье достаточно Python и NumPy. Из корня репозитория запустите две команды.
+From the repository root, run the following checks with Python and NumPy installed.
 
-~~~bash
+```bash
 python verify_results.py
 python check_tables.py
-~~~
+python check_synthetic.py
+python check_background.py
+```
 
-Первая команда сводит результаты по записям VORD. Вторая пересчитывает показатели семи таблиц по сохранённым измерениям, проверяет парность сравнений и сверяет порядок примеров с журналами обучения. Для этих расчётов обучать модель заново не нужно.
+The first two scripts aggregate the VORD results, recompute the seven tables, check paired comparisons and verify example order against the training logs. The other scripts check the synthetic validation loss, Blender annotations, occlusion comparisons and lower bound on the error reduction from colour correction. All four run on saved measurements without retraining.
 
-## Как получен результат
+## Processing steps
 
-1. [Совмещение кадров](consensus.py). По точкам за пределами маски алгоритм оценивает сдвиг и изменение масштаба. Для каждой точки он вычисляет медиану цвета, число наблюдений и разброс.
-2. [Подготовка видео](hinting.py). Перед кодированием пропуски в кадре заполняются по совмещённым наблюдениям и соседним пикселям.
-3. [Адаптация CASPER-Wan](adaptation.py). К проекциям запросов и значений в 30 блоках самовнимания добавлены пары матриц ранга 8. Всего обучаются 1 474 560 параметров. Функция `add` принимает уже загруженную модель. Для генерации нужны исходная [CASPER-Wan](https://github.com/gen-omnimatte/gen-omnimatte-public), её кодировщики, обученные веса и PyTorch. Модуль содержит вычислительную часть и не загружает веса.
-4. [Выбор образцов по яркости](quantile.py) и [коррекция цвета](temporal.py). После генерации алгоритм уточняет цвет внутри маски по тем кадрам, где соответствующая точка была видна. Эталон используется для оценки результата.
+1. [Frame alignment](consensus.py) estimates translation and scale changes from points outside the mask. It records the median colour, number of observations and colour dispersion for each point.
+2. [Initial fill](hinting.py) combines aligned background observations with local interpolation before the model encodes the video.
+3. [CASPER-Wan adaptation](adaptation.py) adds a pair of rank-8 matrices to each query and value projection in 30 self-attention blocks, for 1,474,560 trainable parameters. The `add` function takes a model already loaded into memory. Inference requires [CASPER-Wan](https://github.com/gen-omnimatte/gen-omnimatte-public), its encoders, trained weights and PyTorch. The module implements the computations and does not download weights.
+4. [Brightness sampling](quantile.py) and [colour correction](temporal.py) refine the prediction inside the mask using frames where the background point was visible. The reference video is used for evaluation.
 
-## Какие данные использованы для обучения
+## Training runs
 
-| Журнал | Входное видео | Функция потерь | Примеры |
+| Log | Input | Objective | Examples |
 |---|---|---|---:|
-| [syn](../measurements/training/syn.csv) | Трёхмерные сцены, по две команды удаления | Ошибка предсказания скорости | 4 320 |
-| [control](../measurements/training/control.csv) | Фрагменты реальной съёмки | Ошибка предсказания скорости | 350 |
-| [feedback](../measurements/training/feedback.csv) | Фрагменты реальной съёмки | Чередование двух функций потерь | 350 |
-| [hinted](../measurements/training/hinted.csv) | Та же съёмка с предварительным заполнением | Чередование двух функций потерь | 350 |
+| [syn](../measurements/training/syn.csv) | Two removal tasks per synthetic scene | Velocity prediction | 4,320 |
+| [control](../measurements/training/control.csv) | Real footage | Velocity prediction | 350 |
+| [feedback](../measurements/training/feedback.csv) | Real footage | Alternating velocity and reconstruction losses | 350 |
+| [hinted](../measurements/training/hinted.csv) | The same footage with prefilled masks | Alternating velocity and reconstruction losses | 350 |
 
-Для каждого опыта в [каталоге обучения](../measurements/training/) находятся план в JSON и значения функции потерь и шага обучения в CSV. В опыте с предварительным заполнением на нечётных примерах вычислялась ошибка предсказания скорости, на чётных — ошибка восстановления скрытого представления с учётом изменений между кадрами. Оптимизатор AdamW обновлял параметры после четырёх примеров. Для полной системы по результатам на PROVE-M выбраны веса после 176 примеров, то есть 44 обновлений. [Выбор весов](../measurements/selection.json) и [контрольные суммы](../measurements/freeze.json) относятся к эксперименту до проверки на VORD.
+For each run, the [training directory](../measurements/training/) contains the example schedule in JSON and the loss and learning rate in CSV. In the prefilled run, odd-numbered examples used velocity prediction loss. Even-numbered examples used latent reconstruction loss with a temporal difference term. AdamW updated the parameters after every four examples.
 
-## Что измерялось после генерации
+The full method uses the checkpoint selected on 34 PROVE-M clips after 176 examples, or 44 updates. The [selection record](../measurements/selection.json) and [frozen settings and checksums](../measurements/freeze.json) precede the VORD evaluation.
 
-[Оценка на скрытой части объекта](loss14.py) использует [пространственные и временные соответствия](paired9.py). Вклад временной ошибки ограничен четвертью пространственной. Этот критерий проверялся на готовых видео. Для обучения адаптеров использовались две функции из [модуля адаптации](adaptation.py).
+## Evaluation after generation
 
-| Таблицы статьи | Исходные измерения |
+The [hidden-region score](loss14.py) uses [spatial and temporal correspondences](paired9.py). Its temporal term contributes at most one quarter of the spatial term. We evaluated this criterion on completed videos. The adapter training runs used the two objectives in [adaptation.py](adaptation.py).
+
+| Paper tables | Measurements |
 |---|---|
-| I и II. Сравнение на VORD | [По роликам](../measurements/scores.csv), [по кадрам записи 036](../measurements/vord036_frames.csv) |
-| III и IV. Длительность и площадь перекрытия | [Парные сцены](../measurements/pairs.csv), [сцены с экраном](../measurements/screen.csv) |
-| V. Реальная съёмка с добавленным препятствием | [Цвет](../measurements/hybrid.csv), [маски и границы](../measurements/segmentation.csv) |
-| VI. Контролируемые искажения | [По объектам](../measurements/defects.csv) |
-| VII. Сопоставление с оценкой по SSIM | [Подбор параметра](../measurements/validation.csv), [проверочная выборка](../measurements/holdout.csv) |
+| I and II. VORD comparison | [Per clip](../measurements/scores.csv) and [per frame of clip 036](../measurements/vord036_frames.csv) |
+| III and IV. Occlusion duration and area | [Paired scenes](../measurements/pairs.csv) and [occluding screens](../measurements/screen.csv) |
+| V. Real footage with an added post | [Colour](../measurements/hybrid.csv) and [masks and boundaries](../measurements/segmentation.csv) |
+| VI. Controlled distortions | [Per object](../measurements/defects.csv) |
+| VII. Agreement with the SSIM ranking | [Parameter selection](../measurements/validation.csv) and [held-out scenes](../measurements/holdout.csv) |

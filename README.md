@@ -1,109 +1,116 @@
-# Выборочное удаление объектов из видео с адаптацией CASPER-Wan и коррекцией фона
+# Selective Video Object Removal with LoRA and Background Correction for CASPER-Wan
 
-**А. К. Мирошниченко и П. И. Ибрагимов** · Кафедра инженерной кибернетики НИТУ «МИСиС»
+**A. K. Miroshnichenko and P. I. Ibragimov** · Department of Engineering Cybernetics, MISIS University
 
-[![Сборка статьи](https://github.com/r0shn1ch/cv_article/actions/workflows/build.yml/badge.svg)](https://github.com/r0shn1ch/cv_article/actions/workflows/build.yml)
+**[English paper (PDF)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/article-en.pdf)** · **[Russian paper (PDF)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/article.pdf)** · [Dataset on Hugging Face](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects) · [Watch three comparisons (MP4)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord.mp4)
 
-**[Открыть последнюю версию статьи в PDF](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/article.pdf)** · [Читать на GitHub](https://github.com/r0shn1ch/cv_article/blob/main/article.pdf) · [Исходный текст](article.tex) · [Набор на Hugging Face](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects) · [Три сравнения в MP4](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord.mp4) · [Измерения по роликам](measurements/scores.csv)
+| Edition | Read on GitHub | LaTeX source | Build |
+|---|---|---|---|
+| English | [article-en.pdf](article-en.pdf) | [article-en.tex](article-en.tex) | [![English paper build](https://github.com/r0shn1ch/cv_article/actions/workflows/english.yml/badge.svg)](https://github.com/r0shn1ch/cv_article/actions/workflows/english.yml) |
+| Russian | [article.pdf](article.pdf) | [article.tex](article.tex) | [![Russian paper build](https://github.com/r0shn1ch/cv_article/actions/workflows/build.yml/badge.svg)](https://github.com/r0shn1ch/cv_article/actions/workflows/build.yml) |
 
-При удалении объекта из видео нужно восстановить всё, что он закрывал. На первой записи белый автобус проезжает перед жёлтым. На несколько кадров из виду исчезают окна и надпись на борту жёлтого автобуса. По ним удобно сравнить результат обработки с эталоном.
+A white bus passes in front of a yellow bus, hiding its windows and the letters on its side. Removing the white bus should reveal those details and keep them stable as the scene changes. The example below shows all 33 frames of VORD clip 036.
 
-![Синхронное сравнение на 33 кадрах записи VORD 036](media/bus.gif)
+![Input and reference above, CASPER-Wan and the full method below, synchronised over all 33 frames](media/bus.gif)
 
-[Скачать сравнение с автобусом](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord-036.mp4)
+The lower left shows the original CASPER-Wan output. The lower right shows the same model with a trained LoRA adapter, an initial fill from aligned frames and a final colour correction. On this clip, mean absolute colour error inside the removal mask fell from 0.04347 to 0.02351, a **45.9% reduction**.
 
-Внизу слева показан результат CASPER-Wan, справа — результат той же модели с обученным адаптером LoRA, предварительным заполнением маски и коррекцией цвета. На этой записи средняя абсолютная ошибка цвета в маске снизилась с 0,04347 до 0,02351, или на **45,9 %**.
+[Download the bus comparison (MP4)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord-036.mp4)
 
-### Надпись на борту крупным планом
+### A closer look at the lettering
 
-![Крупный план надписи на автобусе, запись 036](bus_close.png)
+![Frame 16 and the same enlarged region of the bus in the baseline, reconstruction and reference](figures/en/bus_close.png)
 
-В 16-м кадре белый автобус полностью закрывает надпись VIP. На увеличенных фрагментах виден один и тот же участок размером 47 × 26 пикселей. Ошибка цвета на этом участке снизилась на **48,5 %**.
+In frame 16, the white bus completely covers the letters VIP. Each enlarged view shows the same 47 × 26 pixel region. The colour error in that region fell by **48.5%**.
 
-![Покадровая ошибка цвета, запись 036](time_mae.png)
+![Mean absolute colour error inside the removal mask by frame in clip 036](figures/en/time_mae.png)
 
-[Измерения по кадрам](measurements/vord036_frames.csv) показывают, что ошибка уменьшилась во всех 29 кадрах, где виден белый автобус. В последних четырёх кадрах он уже выехал за границу изображения.
+The [frame measurements](measurements/vord036_frames.csv) show lower error in all 29 frames in which the white bus is visible. The bus is outside the image in the last four frames.
 
-## Сопоставление с ProPainter, ROSE и CASPER-Wan
+## Comparison with ProPainter, ROSE and CASPER-Wan
 
-![Надпись, цветы у ограды и полосатый столбик](comparison_real.png)
+![Reconstruction of lettering on a bus, flowers behind a fence and stripes on a post](figures/en/comparison_real.png)
 
-Вверху показан борт автобуса, в центре — дуги ограды и цветы за прохожей, внизу — столбик за пешеходом. Относительно CASPER-Wan ошибка в маске за всю запись уменьшилась на **45,9 %**, **47,0 %** и **50,3 %** соответственно. [Координаты фрагментов и измерения в кадре](measurements/details.csv) приведены отдельно.
+The rows show the side of the bus, flowers and the arches of a fence behind a pedestrian, and a striped post. Relative to CASPER-Wan, the full method reduced masked error over the **entire clips** by **45.9%**, **47.0%** and **50.3%**, respectively. The [crop coordinates and frame measurements](measurements/details.csv) identify each detail.
 
-[Скачать все три сравнения](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord.mp4) · По 33 кадра на запись, воспроизведение со скоростью 5 кадров в секунду.
+[Download all three comparisons (MP4)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/vord.mp4) · 33 frames per clip, played at 5 fps.
 
-## Результаты на VORD
+## Results on 50 VORD videos
 
-| Базовый метод | Ошибка в маске | Снижение ошибки полной системой | Парный интервал 95 % | Ролики с улучшением |
+The full method achieved a mean absolute colour error of **0.02292** inside the removal mask. We normalised RGB channels to the range [0, 1], averaged the error within each clip and gave each clip equal weight. The intervals below come from 20,000 paired bootstrap samples.
+
+| Baseline | Baseline masked MAE | Reduction with the full method | Paired 95% CI | Clips improved |
 |---|---:|---:|---:|---:|
-| CASPER-Wan | 0,03200 | **28,39 %** | 14,54–40,92 % | 46 из 50 |
-| ROSE | 0,05877 | **61,01 %** | 46,34–71,38 % | 49 из 50 |
-| ProPainter | 0,05135 | **55,37 %** | 37,39–68,05 % | 47 из 50 |
+| CASPER-Wan | 0.03200 | **28.39%** | 14.54–40.92% | 46 of 50 |
+| ROSE | 0.05877 | **61.01%** | 46.34–71.38% | 49 of 50 |
+| ProPainter | 0.05135 | **55.37%** | 37.39–68.05% | 47 of 50 |
 
-Средняя ошибка полной системы равна **0,02292**. По сравнению с исходной CASPER-Wan ошибка воспроизведения контуров внутри маски снизилась на **40,73 %**. Это среднее абсолютное отклонение производных яркости, рассчитанных оператором Собеля. Улучшение получено на 48 из 50 видео.
+Relative to CASPER-Wan, edge error inside the mask fell by **40.73%**. This measures the mean absolute difference between Sobel derivatives of the reconstructed and reference luminance. Edge error decreased in 48 of the 50 clips. [Per-clip measurements](measurements/scores.csv)
 
-### Как уточняется изображение
+### How the method works
 
-После совмещения кадров видимые участки фона задают начальное заполнение маски. Адаптер LoRA меняет проекции запросов и значений в 30 блоках самовнимания CASPER-Wan. При ранге 8 число обучаемых параметров равно 1 474 560. После генерации цвет уточняется по ранее видимым участкам. Вес поправки зависит от числа наблюдений, разброса их значений и согласия с предсказанием модели.
+1. **Align frames and fill the mask.** We estimate camera motion from points outside the mask. For each visible background point, we combine observations from other frames with a local interpolation.
+2. **Generate the missing region.** A rank-8 LoRA adapter modifies the query and value projections in 30 self-attention blocks of CASPER-Wan. The adapter has 1,474,560 trainable parameters.
+3. **Refine the colour.** We compare the generated pixels with the aligned observations. The correction weight depends on the number of observations, their dispersion and their agreement with the model prediction.
 
-При одной и той же подготовке входа и коррекции подключение LoRA снизило ошибку в 35 записях из 50. Снижение среднего составило 0,08 %. Наибольший вклад внесла коррекция цвета. У одного и того же адаптера она уменьшила среднюю ошибку на **27,38 %**.
-
-По [измерениям на 50 записях](measurements/correction.csv) расчётная нижняя граница снижения ошибки положительна в 41 случае. После округления цвета до восьми бит ошибка уменьшилась в 47 случаях.
+The correction contributed most of the colour improvement. For a fixed adapter, it reduced mean masked error by **27.38%**. With both the initial fill and the correction held fixed, adding LoRA reduced the error in 35 of 50 clips. The reduction in the mean was 0.08% (95% CI −0.004% to 0.139%).
 
 <details>
-<summary>Расчётная граница и измеренное снижение ошибки</summary>
+<summary>Lower bound and observed reduction after correction</summary>
 
-![Каждая точка соответствует одной записи VORD](bound.png)
+The [measurements for all 50 videos](measurements/correction.csv) give a positive lower bound on the reduction for 41 clips. After rounding to 8-bit colour, the observed error fell in 47 clips.
+
+![Each point represents one VORD clip. The dashed line marks equality between the bound and the observed reduction.](figures/en/bound.png)
 
 </details>
 
-## Как получены эталоны для обучения
+## How we generated the training references
 
-![Вид сверху в Blender, вход и два эталонных видео](media/blender.gif)
+![Blender overview, input video and both reference videos](media/blender.gif)
 
-[Скачать видео](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/blender.mp4) · [Открыть сцены в Blender](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/dataset/blender/paired_scenes.blend) · [Воспроизвести построение и проверку](dataset/#blender)
+[Watch the scenes (MP4)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/blender.mp4) · [Download the Blender file](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/dataset/blender/paired_scenes.blend) · [Reproduce the geometry check](dataset/README.md#blender)
 
-В каждой сцене два объекта движутся навстречу друг другу. Программа на Python строит окружение и задаёт траектории камеры и объектов. В OpenGL один и тот же кадр рассчитывается с обоими объектами, без ближнего объекта A и без дальнего объекта B. Вместе с удаляемым объектом исчезает его тень.
+Two objects pass each other in each scene. A Python program builds the environment and controls the camera and object trajectories. OpenGL renders the same frame three times, first with both objects, then without the nearer object A and then without the farther object B. Each removal also removes that object's shadow.
 
-В Blender воспроизведены геометрия и движение трёх тестовых сцен. В верхнем левом окне видны оба объекта. В остальных окнах показаны соответствующие кадры из набора. Маска H выделяет ту часть дальнего объекта, которая открывается при удалении ближнего. [Проверка лучами из камеры Blender](measurements/blender_check.csv) на 99 кадрах дала IoU масок H **0,99990**.
+We reconstructed the geometry and motion of three test scenes in Blender. The top left view shows both objects in Blender. The remaining panels show the corresponding dataset frames. Mask H identifies the part of B revealed by removing A. A [ray-based check from the Blender camera](measurements/blender_check.csv) gave an aggregate IoU of **0.99990** for H over 99 frames.
 
-![Первый столбец показывает вид из Blender, последний — скрытую часть объекта B](paired_targets.png)
+![Blender views in the first column and the hidden regions of object B in the last](figures/en/paired_targets.png)
 
-### Обучение на двух заданиях для каждой сцены
+### Two removal tasks per scene
 
-За одну эпоху модель обработала 4 320 примеров из 2 160 обучающих сцен. На 12 отдельных проверочных сценах для каждого из двух заданий зафиксированы шум и уровень зашумления. Средняя ошибка предсказания скорости изменения кода видео на этих 24 заданиях снизилась с 0,05562 до 0,04151, или на **25,37 %**. Это значение характеризует обучение на синтетических сценах. Сравнение на реальной съёмке приведено выше.
+One epoch covered 4,320 examples from 2,160 training scenes. We evaluated both removal tasks on 12 separate validation scenes with the noise and noise level fixed. Mean latent velocity prediction loss across those 24 tasks fell from 0.05562 to 0.04151, a **25.37% reduction**. This experiment measures synthetic validation loss. The real-video comparison above uses a separate adapter selected on PROVE-M.
 
-![Проверочная функция потерь для двух направлений удаления](syn_loss.png)
+![Validation loss during training for each removal task](figures/en/syn_loss.png)
 
-[Журнал обучения](measurements/training/syn.csv) · [Семь измерений для каждой пары](measurements/syn_validation.csv)
+[Training log](measurements/training/syn.csv) · [Seven checkpoints per task](measurements/syn_validation.csv)
 
-## Влияние длительности перекрытия
+## How long can an object stay hidden?
 
-![Слева объект закрыт на 28 кадров из 33, справа на все 33 кадра](media/occlusion.gif)
+![Left, the object is hidden for 28 of 33 frames. Right, it is hidden for the entire clip.](media/occlusion.gif)
 
-В первом опыте ящик, монитор или автомобиль видны в пяти кадрах, во втором — скрыты всю запись. В кадре 17 совпадают входное изображение, эталон и область сравнения. Использована исходная CASPER-Wan с одинаковым начальным шумом для каждой пары. Наличие пяти кадров с изображением объекта снизило ошибку в центральном кадре на **80,2 %**, а по всей скрытой области видео — на **80,6 %**.
+The left clip shows the object in five frames. The right clip hides it throughout. The two clips share the same central input frame, reference video and evaluation region in frame 17. We ran the original CASPER-Wan with the same initial noise for both clips in each pair. With five visible frames, mean error fell by **80.2% in the central frame** and **80.6% over the hidden region across the clip**.
 
-[Видео в MP4](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/occlusion.mp4) · [Сопоставление в кадре 17](occlusion.png) · [Измерения в кадре 17](measurements/matched_frame.csv) · [Все 104 варианта](measurements/screen.csv)
+[Watch the experiment (MP4)](https://raw.githubusercontent.com/r0shn1ch/cv_article/main/media/occlusion.mp4) · [Frame 17](figures/en/occlusion.png) · [Matched-frame measurements](measurements/matched_frame.csv) · [All 104 variants](measurements/screen.csv)
 
-## Данные и разметка
+## Data and annotations
 
-[Три небольших примера в этом репозитории](dataset/)
+[Full dataset on Hugging Face](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects) · [Three sample scenes in this repository](dataset/)
 
-| Выборка | Состав | Назначение |
+| Collection | Contents | Purpose |
 |---|---|---|
-| Трёхмерные сцены | 2 700 сцен, 5 400 траекторий, 30 типов объектов | В обучении использованы 2 160 сцен с двумя целями. Валидация и тест содержат по 270 сцен |
-| Парные сцены и экран | 36 пар и 104 варианта с экраном | Изменение длительности и площади перекрытия |
-| Реальные записи | 209 видео, 266 размеченных объектов | Проверка критерия на контролируемых искажениях |
-| Гибридные ролики | 22 из тех же 209 записей с добавленной стойкой | Реконструкция относительно исходного видео |
-| [VORD](https://huggingface.co/datasets/zangxh/VORD) | 50 пар реальной съёмки | Внешнее сравнение после выбора параметров |
+| Synthetic 3D scenes | 2,700 scenes, 5,400 tracks, 30 object types, 300 environment configurations | 2,160 training scenes with two removal tasks each, 270 validation scenes and 270 test scenes |
+| Controlled occlusions | 36 pairs and 104 screen variants | Vary occlusion duration and area |
+| Real footage | 209 clips, 266 annotated tracks | Test the evaluation criterion on controlled distortions |
+| Hybrid clips | 22 of those 209 clips with a moving post added | Compare the reconstruction with the original footage behind the post |
+| [VORD](https://huggingface.co/datasets/zangxh/VORD) | 50 real video pairs | External evaluation after parameter selection |
 
-Реальное видео до добавления препятствия даёт точный эталон цвета. Ниже приведены исходная съёмка, маска объекта, кадр с добавленной стойкой и результат восстановления.
+The original footage provides the reference colour at every pixel covered by the added post. From left to right, the panels show the reference, the object mask, the input with the post and the reconstruction.
 
-![Сегментация и восстановление птицы и жирафа](detection.png)
+![Object segmentation and reconstruction of a bird and a giraffe](figures/en/detection.png)
 
-## Проверка результатов и сборка
+## Verify the results and build the papers
 
-В корне репозитория выполните
+Run these commands from the repository root. The checks use the saved measurements and run on the CPU with Python and NumPy.
 
 ```bash
 python -m pip install numpy
@@ -111,15 +118,21 @@ python verify_results.py
 python check_tables.py
 python check_synthetic.py
 python check_background.py
+```
+
+[Method and training](method/) · [Training logs](measurements/training/) · [Seven-table check](check_tables.py) · [Checkpoint selection](measurements/selection.json) · [Fixed settings and hashes](measurements/freeze.json) · [Summary](measurements/summary.json)
+
+The repository includes the evaluation code and measurements. Running model inference separately requires the original models and weights. For the paper builds, GitHub Actions uses Tectonic 0.17.0, Times New Roman and Courier New. To build both PDFs locally with the same layout, install those dependencies and run the following commands.
+
+```bash
+tectonic article-en.tex
 tectonic article.tex
 ```
 
-[Алгоритм и обучение LoRA](method/) · [Журналы обучения](measurements/training/) · [Проверка семи таблиц](check_tables.py) · [Выбор контрольной точки](measurements/selection.json) · [Зафиксированные параметры и контрольные суммы](measurements/freeze.json) · [Сводные измерения](measurements/summary.json)
+The two PDF links at the top follow the files on the `main` branch. [GitHub Actions](https://github.com/r0shn1ch/cv_article/actions) also provides the PDFs for individual builds.
 
-Сценарии проверяют сохранённые измерения на процессоре. Для этого достаточно NumPy. Веса и исходные модели в репозиторий не входят. Сборка GitHub Actions использует Tectonic 0.17.0, Times New Roman и Courier New. Результат доступен как `article.pdf` в разделе [Actions](https://github.com/r0shn1ch/cv_article/actions/workflows/build.yml).
+### Image and video credits
 
-### Источники иллюстраций
+Clips 005, 036 and 045 come from [VORD](https://huggingface.co/datasets/zangxh/VORD) under [Apache 2.0](media/Apache-2.0.txt). We resized the excerpts, placed them alongside model outputs and added panel labels. The segmentation example uses Robert Nunnally's [Vermillion Flycatcher, Rillito River Park, Tucson, Arizona, April 22, 2018](https://archive.org/details/Flickr-27763747778) and Regina Hart's [Giraffe](https://archive.org/details/Flickr-27577050969) under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). We added masks, an occluder and the reconstruction. The [environment credits](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects/blob/main/controls/CREDITS.csv) list the [Poly Haven](https://polyhaven.com/license) sources.
 
-Кадры 005, 036 и 045 взяты из [VORD](https://huggingface.co/datasets/zangxh/VORD) на условиях [Apache 2.0](media/Apache-2.0.txt). Видеофрагменты уменьшены, сопоставлены с результатами алгоритмов и снабжены подписями. В иллюстрации сегментации использованы [Vermillion Flycatcher, Rillito River Park, Tucson, Arizona, April 22, 2018](https://archive.org/details/Flickr-27763747778) Роберта Наннэлли и [Giraffe](https://archive.org/details/Flickr-27577050969) Регины Харт по [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Добавлены маски, препятствие и результат удаления. Сведения об окружениях [Poly Haven](https://polyhaven.com/license) приведены в файле `controls/CREDITS.csv` набора данных.
-
-Класс и пример из [шаблона кафедры](https://github.com/sadekovlar/misis-article-latex) распространяются по [LPPL 1.3c](LICENSE).
+The class and example from the [department template](https://github.com/sadekovlar/misis-article-latex) are distributed under [LPPL 1.3c](LICENSE).

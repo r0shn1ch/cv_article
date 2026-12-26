@@ -1,53 +1,57 @@
-# Парные сцены с удалением одного из двух объектов
+# Paired scenes for selective object removal
 
-Набор А. К. Мирошниченко и П. И. Ибрагимова. [Реестр](manifest.csv) содержит 2 700 сцен, 5 400 траекторий и 30 типов объектов. Распределение по обучающей, проверочной и тестовой частям выполнено по 300 комбинациям окружения. Каждый ролик содержит 33 кадра 256 × 144 при 12 кадрах/с.
+A. K. Miroshnichenko and P. I. Ibragimov generated 2,700 scenes with 5,400 object trajectories across 30 types. The [manifest](manifest.csv) lists every scene. We split the data by environment configuration so each of the 300 configurations belongs to only one split. Each clip contains 33 frames at 256 × 144 pixels and 12 fps.
 
-![Пример видео и двух эталонов](preview.gif)
+![Input and both removal references](preview.gif)
 
-В каталоге приведены по одному полному примеру из каждого раздела. Вход `x`, маски `mask`, области раскрытия `opened` и разности `deltaA`, `deltaB` хранятся в NPZ. Для чтения тестового примера выполните из этой папки
+This directory contains one complete NPZ example from each split. The [full collection on Hugging Face](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects) also includes real footage and controlled occlusions. To read the test example, run the following code from this directory.
 
 ```python
 import numpy as np
-with np.load('test/s2430.npz', allow_pickle=False) as d:
-    x = d['x']
-    target = d['mask'] == 1
-    hidden = d['opened'] == 1
-    y = x ^ d['deltaA']
+
+with np.load("test/s2430.npz", allow_pickle=False) as d:
+    x = d["x"]
+    target = d["mask"] == 1
+    hidden = d["opened"] == 1
+    without_a = x ^ d["deltaA"]
+    without_b = x ^ d["deltaB"]
 ```
+
+The input is `x`. The array `mask` identifies visible objects. The array `opened` marks the pixels where removing one object reveals the other. Label 1 refers to removing A and label 2 to removing B. A bitwise XOR with the corresponding delta reconstructs the reference losslessly.
 
 ## Blender
 
-[Сцены с анимацией](blender/paired_scenes.blend) созданы в Blender 5.3.1. В списке сцен доступны дорога, конвейер и железная дорога. Камера `input` воспроизводит исходный вид, камера `overview` показывает сцену сверху. Метка `Paper` на шкале времени отмечает кадр из статьи.
+Open [paired_scenes.blend](blender/paired_scenes.blend) in Blender 5.3.1 to inspect three animated test scenes. Select the road, conveyor or railway scene. The `input` camera reproduces the original view, and `overview` shows the scene from above. The timeline marker `Paper` identifies the frame used in the paper.
 
-| Сцена | A | B | Кадр |
+| Scene | Object A | Object B | Frame |
 |---|---|---|---:|
-| s2698 | Машина скорой помощи | Автобус | 16 |
-| s2525 | Бочка | Ящик | 22 |
-| s2513 | Вагон | Локомотив | 14 |
+| s2698 | Ambulance | Bus | 16 |
+| s2525 | Drum | Crate | 22 |
+| s2513 | Railcar | Locomotive | 14 |
 
-![Сцены с двух ракурсов, парные эталоны и маски H](../paired_targets.png)
+![Blender views, input frames, paired references and hidden regions](../figures/en/paired_targets.png)
 
-[Геометрия](generator/worlds.py) задаётся тем же кодом, что и при создании выборки. [Траектории](blender/scenes.json) содержат положения камеры и объектов во всех кадрах, начальные значения генератора и контрольные суммы записей. [Разметка](blender/masks.npz) позволяет выполнить проверку без загрузки видеозаписей и весов модели.
+The [geometry code](generator/worlds.py) is the same code used to produce the dataset. The [scene descriptions](blender/scenes.json) record the camera and object trajectories, seeds and archive checksums. The [reference masks](blender/masks.npz) let you check the geometry without downloading videos or model weights.
 
-Из корня репозитория запустите в отдельном процессе Blender следующую команду. Каталог результата должен быть новым или пустым.
+Run this command from the repository root in a separate Blender process. Use a new or empty output directory.
 
 ```bash
 blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 1 --python dataset/blender/reproduce.py -- output
 ```
 
-Команда создаёт три вида сверху, файл сцен и таблицу проверки. Добавьте `--frames` после `output` для получения 99 кадров анимации. Параметр `--no-render` пропускает отрисовку, сохраняя проверку геометрии. Для быстрой проверки по одному кадру из каждого примера служит `--quick`.
+The command creates three overview images, a Blender file and a table of results. Append `--frames` after `output` to render all 99 animation frames. Use `--no-render` to check geometry without rendering, or `--quick` to check one frame per scene.
 
-При пересечении луча с A и затем с B пиксель принадлежит скрытой области H. [Покадровые результаты](../measurements/blender_check.csv) содержат пересечение и объединение этой маски с эталонной, а также расхождения карт всех объектов. Для H отношение сумм по 99 кадрам равно 83 377 / 83 385.
+A pixel belongs to hidden region H if its camera ray hits A first and would hit B with A removed. The [frame-level results](../measurements/blender_check.csv) report intersections and unions of the two H masks and differences between object maps. Summing over the 99 frames gives an intersection of 83,377 pixels and a union of 83,385 pixels, for an IoU of 0.99990.
 
-## Получение обучающих примеров
+## Generate a training example
 
-В [генераторе](generator/generate.py) выполняются три прохода OpenGL с той же камерой и освещением. Учтены 30 типов объектов и 300 конфигураций окружения. В [реестре](manifest.csv) указаны состав каждой пары, часть выборки, цвет, величина перекрытия и контрольные суммы. Имена массивов и пример чтения приведены выше.
+The [generator](generator/generate.py) makes three OpenGL passes with the same camera and lighting. The [manifest](manifest.csv) records the object pair, split, colours, overlap and checksums for every scene.
 
-Для локального воспроизведения одной сцены из корня репозитория выполните команды ниже. Понадобятся Python, контекст OpenGL и свободное место на диске. Верхняя граница диапазона не включается.
+To generate one scene, run the commands below from the repository root with an OpenGL context available. The upper endpoint is exclusive.
 
 ```bash
 python -m pip install numpy moderngl opencv-python
 python dataset/generator/generate.py 2698 2699
 ```
 
-Результат записывается в `dataset/generator/dataset/test/`. Для полного набора укажите диапазон `0 2700`, затем запустите `python dataset/generator/verify_dataset.py`. При генерации проверяется наличие резерва в 45 ГБ. Различия драйверов могут влиять на растеризацию границ. Для сопоставления готовых архивов используйте контрольные суммы из реестра.
+The output goes to `dataset/generator/dataset/test/`. To generate all scenes, use the range `0 2700`, then run `python dataset/generator/verify_dataset.py`. The generator checks for at least 45 GB of free space before processing a scene. Graphics drivers may rasterise edges differently. Use the manifest checksums to verify the published archives.

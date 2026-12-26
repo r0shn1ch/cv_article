@@ -1,0 +1,36 @@
+name: English paper
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  english:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false
+
+      - uses: wtfjoke/setup-tectonic@5e1ba6e10229bd876c6594189bdab1a62b9d0b1c  # v4
+        with:
+          tectonic-version: "0.17.0"
+
+      - name: Typeset the English paper
+        shell: bash
+        run: |
+          mkdir -p build
+          tectonic --keep-logs -o build article-en.tex
+          if grep -Ei 'undefined (references|citations)|missing character|overfull .[hv]box' build/article-en.log; then
+            exit 1
+          fi
+
+      - name: Upload the English PDF
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          path: build/article-en.pdf
+          if-no-files-found: error
+          archive: false
