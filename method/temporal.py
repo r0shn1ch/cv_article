@@ -1,7 +1,12 @@
-﻿"""Separate diagnostic. Standard score always uses unmodified CASPER decoder output."""
-import numpy as np,cv2 as cv
-from pathlib import Path
-root=Path(__file__).parent
+"""Refine the predicted colours of pixels inside the removal mask.
+
+The full method applies this function after the CASPER-Wan decoder.
+The uncorrected ablation uses the decoder output directly.
+Run this module to check the observation-count example with NumPy.
+"""
+import numpy as np
+
+
 def correct(pred,mask,z,q):
  # Inputs consist exclusively of restored RGB, user's mask and aligned source observations.
  src=pred[mask].astype('f')
@@ -17,15 +22,30 @@ def correct(pred,mask,z,q):
  out=pred.copy()
  out[mask]=np.rint(src+np.minimum(.9,support[:,None])*(v-src)).clip(0,255).astype('uint8')
  return out
+
+
 def get_aux(i,path):
  with np.load(path/f'temporal/{i:03}.npz') as raw:z=raw['v']
  return z,np.load(path/f'quantiles/{i:03}.npy')
-if __name__=='__main__':
- a=[];p=root.parent/'v2'
- for i in range(1,81):
-  with np.load(p/f'real/{i:03}.npz') as raw:m=raw['m']>0;gt=raw['gt'].astype('f')
-  x=np.load(p/f'pred/wide/{i:03}.npy')
-  y=correct(x,m,*get_aux(i,p))
-  a.append([np.abs(v[m]-gt[m]).mean() for v in [x,y]])
- v=np.array(a);print(v.mean(0),100*(1-v[:,1].mean()/v[:,0].mean()),(v[:,1]<v[:,0]).sum())
 
+
+def check_observations():
+    # Three masked points and one unmasked point. With two observations,
+    # zero dispersion and an eight-level residual, the correction is 1/5.
+    image = np.full((1, 1, 4, 3), 80, dtype=np.uint8)
+    mask = np.array([[[True, True, True, False]]])
+    stats = np.zeros((*mask.shape, 6), dtype=np.uint8)
+    stats[..., :3] = 72
+    stats[..., 3] = [0, 1, 2, 2]
+    bright = np.zeros((*mask.shape, 7), dtype=np.uint8)
+    bright[..., :3] = 72
+    bright[..., 6] = stats[..., 3]
+    actual = correct(image, mask, stats, bright)
+    expected = image.copy()
+    expected[0, 0, 2, :] = 78
+    np.testing.assert_array_equal(actual, expected)
+    print("Zero, one and two observations and the unmasked pixel verified.")
+
+
+if __name__ == "__main__":
+    check_observations()

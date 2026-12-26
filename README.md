@@ -55,7 +55,9 @@ Relative to CASPER-Wan, edge error inside the mask fell by **40.73%**. This meas
 2. **Generate the missing region.** A rank-8 LoRA adapter modifies the query and value projections in 30 self-attention blocks of CASPER-Wan. The adapter has 1,474,560 trainable parameters.
 3. **Refine the colour.** We compare the generated pixels with the aligned observations. The correction weight depends on the number of observations, their dispersion and their agreement with the model prediction.
 
-The correction contributed most of the colour improvement. For a fixed adapter, it reduced mean masked error by **27.38%**. With both the initial fill and the correction held fixed, adding LoRA reduced the error in 35 of 50 clips. The reduction in the mean was 0.08% (95% CI −0.004% to 0.139%).
+The correction contributed most of the colour improvement. For a fixed adapter, it reduced mean masked error by **27.38%**. With input preparation and correction held fixed, adding LoRA reduced colour error in 35 of 50 clips and edge error in 33. Mean colour error fell by 0.076% (95% CI −0.004% to 0.139%) and mean edge error by 0.099% (95% CI 0.035% to 0.171%).
+
+Of the 11 variants in Table I, LoRA with correction and no initial fill gave the lowest masked colour error. The full method gave the lowest edge error. Relative to the former configuration, it reduced edge error by 7.75% and frame-to-frame error by 5.51%.
 
 <details>
 <summary>Lower bound and observed reduction after correction</summary>
@@ -106,9 +108,11 @@ The left clip shows the object in five frames. The right clip hides it throughou
 | Hybrid clips | 22 of those 209 clips with a moving post added | Compare the reconstruction with the original footage behind the post |
 | [VORD](https://huggingface.co/datasets/zangxh/VORD) | 50 real video pairs | External evaluation after parameter selection |
 
-The original footage provides the reference colour at every pixel covered by the added post. From left to right, the panels show the reference, the object mask, the input with the post and the reconstruction.
+The original footage gives the true colour at every pixel hidden by the post. Each row shows the reference, the input with the post, the original CASPER-Wan reconstruction and the predicted mask. The white area shows the network’s prediction on the reconstruction. The blue outline marks the annotation on the reference frame.
 
-![Object segmentation and reconstruction of a bird and a giraffe](figures/en/detection.png)
+![Original, occluded and reconstructed views of a bird and a giraffe, followed by the predicted masks with annotated boundaries in blue](figures/en/detection.png)
+
+[Check the masks in Figure 8](measurements/fig8_masks.npz) · [Per-frame measurements](measurements/segmentation.csv)
 
 ## Verify the results and build the papers
 

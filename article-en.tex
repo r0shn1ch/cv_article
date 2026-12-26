@@ -18,7 +18,7 @@
 \title{Selective Video Object Removal with LoRA\\and Background Correction for CASPER-Wan}
 \misisauthor{A.~K.~Miroshnichenko}{Department of Engineering Cybernetics,\newline MISIS University}{Moscow, Russia}{}
 \misisauthor{P.~I.~Ibragimov}{Department of Engineering Cybernetics,\newline MISIS University}{Moscow, Russia}{}
-\abstract{We combine low-rank adaptation (LoRA) of CASPER-Wan with background estimates from aligned frames to remove selected objects from video. Frames in which a scene point is visible provide an initial fill for the removal mask. After generation, we refine the predicted colour using the number and dispersion of these observations and their agreement with the prediction. We created 2,700 synthetic 3D scenes with two reference videos per scene. One epoch of training on synthetic data reduced latent velocity prediction loss by 25.37\% on 24 validation tasks. On 50 real videos from VORD, the full method reduced mean absolute colour error inside the mask by 28.39\% relative to CASPER-Wan, 61.01\% relative to ROSE and 55.37\% relative to ProPainter. Edge reconstruction error fell by 40.73\% relative to CASPER-Wan.}
+\abstract{We combine low-rank adaptation (LoRA) of CASPER-Wan with background estimates from aligned frames to remove selected objects from video. Frames in which a scene point is visible provide an initial fill for the removal mask. After generation, we refine the predicted colour using the number and dispersion of these observations and their agreement with the prediction. We created 2,700 synthetic 3D scenes with two reference videos per scene. One epoch of training on synthetic data reduced latent velocity prediction loss by 25.37\% on 24 validation tasks. We trained a separate adapter on real footage. On 50 real videos from VORD, the full method reduced mean absolute colour error inside the mask by 28.39\% relative to CASPER-Wan, 61.01\% relative to ROSE and 55.37\% relative to ProPainter. Edge reconstruction error fell by 40.73\% relative to CASPER-Wan.}
 \keywords{video object removal, low-rank adaptation, background reconstruction, occlusion, temporal consistency}
 \begin{document}
 \selectlanguage{english}
@@ -58,9 +58,9 @@ Generative Omnimatte~\cite{lee} groups an object with its shadow and reflections
 A diffusion network can fill regions hidden in every frame. When a region becomes visible, we can compare the predicted colour with observations from those frames. We adapt CASPER-Wan using low-rank adaptation (LoRA)~\cite{lora}, which trains additional matrices while keeping the original weights fixed.
 
 \subsection{Reference videos and evaluation regions}
-In 3D scenes we can reproduce camera and object trajectories exactly. For furniture segmentation, annotators used colour and boundary cues to outline objects in rendered interiors~\cite{furniture}. Object removal also requires a reference view of the scene behind each object.
+A 3D scene lets us reproduce camera and object trajectories exactly. For furniture segmentation, annotators used colour and boundary cues to outline objects in rendered interiors~\cite{furniture}. Object removal also requires a reference view of the region behind the object. We obtain this view by rendering the same scene again with that object removed.
 
-PROVE~\cite{provepaper} evaluates how well a reconstructed region fits its surroundings and how it changes between frames. Boundary IoU~\cite{boundary} compares masks within a narrow band along their contours, exposing shape errors that barely affect the overall intersection. In selective removal, both measures are especially relevant where one object hides another. We identify this region using two renders of the same scene and compare colour residuals along point trajectories, including the moment a point emerges from behind the occluder.
+PROVE~\cite{provepaper} evaluates how well a reconstructed region fits its surroundings and how it changes between frames. Comparing masks in a narrow band along their boundaries~\cite{boundary} reveals discrepancies between shapes with similar areas. We measure colour error in the hidden region separately from boundary agreement for the whole object. We assess colour stability along point trajectories.
 
 \section{Problem Formulation}
 The input consists of a video $X$ and a mask $M$ of the visible part of object $A$, which is to be removed. Object $B$ should remain in the video. The reference video $Y$ shows the same scene without $A$. The camera and all remaining objects follow identical trajectories in both videos. The mask $S$ identifies $B$ in the reference. We use $Y$ and $S$ to evaluate the output $\widehat Y$. Neither is available to the model at inference.
@@ -95,11 +95,11 @@ We created 2,700 video scenes for adapter training and evaluation~\cite{data}. T
 \label{fig:paired}
 \end{figure*}
 
-We place two objects of different types on parallel paths and move them in opposite directions. We vary object colours, light direction, camera position, field of view, camera speed and the time at which the objects pass each other. The annotations cover 5,400 trajectories across 30 object types.
+Two different objects travel in opposite directions on parallel paths. We vary their colours, the lighting direction, camera position, field of view, camera speed and crossing time. We annotate 5,400 trajectories across 30 object types.
 
 Each frame is rasterised three times. The first pass includes both objects. Each subsequent pass removes one object and its shadow while preserving the camera, lighting and positions of all remaining objects. We record the visible object identifier and colour of each pixel. In the first row of Fig.~\ref{fig:paired}, removing the ambulance reveals the side of the bus. The other task removes the bus and retains the ambulance in front of it.
 
-Each clip contains 33 frames at $256\times144$ pixels and 12 frames per second. We retained scenes in which each object occupied more than 80 pixels in at least 18 frames and averaged at least 380 pixels per frame. The overlap had to exceed 24 pixels in at least three frames and reach 90 pixels in at least one. All scenes sharing an environment configuration belong to the same split. The training set contains 2,160 scenes, and the validation and test sets contain 270 each.
+Each clip has 33 frames at $256\times144$ pixels and 12 frames per second. Each object must occupy over 80 pixels in at least 18 frames and average at least 380 pixels per frame. The overlap must exceed 24 pixels in at least three frames and reach 90 in one. Splitting by environment configuration gives 2,160 training, 270 validation and 270 test scenes.
 
 Let $M_A$ and $M_B$ be the visible input masks. The mask $S_A$ shows $A$ after removing $B$, and conversely for $S_B$. The subscript on $H$ identifies the object removed. The regions in which removal reveals the other object are
 \begin{equation}
@@ -108,21 +108,21 @@ Let $M_A$ and $M_B$ be the visible input masks. The mask $S_A$ shows $A$ after r
 \end{equation}
 In Fig.~\ref{fig:paired}, $A$ is closer to the camera. Removing it reveals part of $B$, so $H=H_A$. Removing $B$ reveals no new part of $A$, so $H_B=\varnothing$.
 
-For an independent check, we rebuilt three test scenes from the original meshes and recorded trajectories. We cast a ray through each pixel of the input camera. A pixel belongs to $H_A$ if the ray first hits $A$ and then hits $B$ when $A$ is excluded. Across 99 frames the ray-traced and rasterised masks differed at eight pixels. The ratio of their total intersection to their total union was 0.99990.
+To verify the masks, we rebuilt three test scenes from their meshes and recorded trajectories. We cast a ray through each pixel. A pixel belongs to $H_A$ if the ray first hits $A$ and then hits $B$ when $A$ is excluded. Across 99 frames the ray-traced and rasterised masks differed at eight pixels. We denote the ratio of intersection area to union area (IoU) by $K$. Aggregating across all frames gave $K=0.99990$.
 
 \subsection{Reconstructing the background from aligned frames}
-As the camera moves, a background point appears at different pixel coordinates. We estimate the translation and scale change between adjacent frames from points outside the removal mask, then align all frames in a common coordinate system. To keep colours from the object out of the background estimate, we exclude pixels within the mask dilated by three pixels.
+From points outside the mask we estimate translation and scale changes between adjacent frames. We align all frames and exclude pixels within a three-pixel dilation of the mask from the background estimates.
 
-For each background point, we use the $n$ frames in which it is visible. The channel-wise median gives the colour estimate $b$. For each observation, we average the absolute deviation from $b$ over the three channels. Let $d$ be the median of these deviations. We use 8-bit channel values throughout the colour correction procedure. For the initial fill we dilate the mask by two pixels. We skip the fill if the dilated mask is empty or covers over 87\% of the frame. Otherwise we use
+For a point visible in $n$ frames, let $b$ be its channel-wise median colour on an 8-bit scale. We average each observation's absolute deviation from $b$ across channels. Their median is $d$. For the initial fill we dilate the mask by two pixels. If the result is empty or covers over 87\% of the frame we leave it unchanged. Otherwise we compute
 \begin{equation}
  F=wb+(1-w)S_0,\quad
  w=\min(1,n/6)\exp(-d/12).
 \end{equation}
-Here $S_0$ is the colour interpolated from the mask boundary by Navier--Stokes inpainting with a four-pixel radius. The more often a point is visible and the more stable its colour, the closer $F$ is to the median $b$. When $n=0$, the fill uses $S_0$ alone. We smooth the mask boundary with a Gaussian filter. The model receives the filled video, the mask, features from the first original frame and a text description of the background.
+We obtain $S_0$ by Navier--Stokes inpainting from the mask boundary with a four-pixel radius. Frequent, consistent observations bring $F$ closer to $b$. With none, we use $S_0$ alone. We smooth the boundary with a Gaussian filter and supply the network with the filled video, mask, features from the original first frame and a background description.
 
-After generation, we refine the colours inside the mask. A shadow present in some frames can make the median darker than the illuminated background. We therefore include brighter observations in the correction.
+A moving shadow can darken the median. We therefore include brighter observations when correcting the result after generation.
 
-Let $g$ denote the predicted colour. For each point, we take the $m$ observations outside a two-pixel dilation of the mask and sort them by the sum of their three channels. Let $h$ be the mean colour of the four samples at the 70th, 78th, 85th and 92nd percentiles.
+Let $g$ denote the predicted colour. We sort the $m$ observations outside a two-pixel mask dilation by their channel sums. The mean colour at the 70th, 78th, 85th and 92nd percentiles is $h$.
 
 Define $[z]_+=\max(0,z)$ and $\pi(z)=\min(1,[z]_+)$. An overbar denotes the mean across colour channels. The weight $\beta$ of the brighter samples and the refined background colour $b^\ast$ are
 \begin{equation}
@@ -133,7 +133,7 @@ Define $[z]_+=\max(0,z)$ and $\pi(z)=\min(1,[z]_+)$. An overbar denotes the mean
  b^\ast={}&b+\beta(h-b).
 \end{aligned}
 \end{equation}
-When few observations are available, $b^\ast$ stays close to the median. If the samples are much brighter than the model prediction, $\beta$ decreases, reducing the influence of highlights.
+For $m\leq3$, $\beta$ is zero and $b^\ast$ equals the median. When the mean channel value of the bright samples exceeds the prediction by more than five levels, their weight decreases. This limits the influence of highlights.
 
 To assess the reliability of $b^\ast$, we use both the median deviation $d$ and the 78th percentile $q$ of the deviations. The initial weight of the background estimate is
 \begin{equation}
@@ -152,7 +152,7 @@ The corrected pixel colour inside the mask, before rounding, is
  \widehat y=g+\omega(b^\ast-g),\quad
  \omega=\min(0.9,w_0e^{-\eta}).
 \end{equation}
-For a point seen once, $n=1$ and $d=0$. Its weight is $1/6$ in the initial fill and zero in the final correction. It influences the input while leaving the predicted colour unchanged. We selected the parameters on a separate validation set. The project repository provides the code~\cite{code}.
+With no observations, $\omega=0$ and we retain $g$. With one, $n=1$ and $d=0$. Its weight is $1/6$ in the fill but zero in the correction. A correction requires at least two observations. We fixed the parameters before testing on VORD and published the algorithm and results~\cite{code}.
 
 \subsection{When does the correction reduce error?}
 We can derive a sufficient condition for the correction to reduce the error. Let $e_p(c)=\|c/255-Y(p)\|_1/3$ be the error of an 8-bit colour $c$ at point $p$. Since $0\leq\omega_p\leq1$, convexity of the norm gives
@@ -175,23 +175,23 @@ We adapt the query and value projections in each of the 30 self-attention blocks
 \end{equation}
 Matrix $V$ projects the vector from 1,536 dimensions to eight, and $U$ projects it back. The two projections across all blocks contain 1,474,560 trainable parameters. We initialise $U$ to zero, so the adapted and original models initially give identical outputs for the same noise.
 
-Let $G$ denote the gradient of the loss $L$ with respect to the effective matrix $W+UV$. The product rule gives
+Let $G_W$ denote the gradient of the loss $L$ with respect to the effective matrix $W+UV$. The product rule gives
 \begin{equation}
- \nabla_U L=GV^{\mathsf T},\qquad
- \nabla_V L=U^{\mathsf T}G.
+ \nabla_U L=G_WV^{\mathsf T},\qquad
+ \nabla_V L=U^{\mathsf T}G_W.
 \end{equation}
 At initialisation, the loss gradient with respect to $V$ is zero. Only $U$ receives a gradient from the loss at the first step. Once $U$ has been updated, the gradient with respect to $V$ can also be nonzero.
 
 We trained an adapter for one epoch on the synthetic scenes. Two removal tasks for each of 2,160 scenes yielded 4,320 training examples. The model processes the input video latent, the mask, first-frame features and a noisy reference latent $z_\sigma=(1-\sigma)z_Y+\sigma\xi$, where $\xi$ is Gaussian noise. Differentiating $z_\sigma$ with respect to $\sigma$ gives $\xi-z_Y$, the velocity the model learns to predict.
 
-Let $e_i$ be the mean squared velocity prediction error across channels at position $i$, and let $N$ be the number of positions in the video latent. The weights $a_i$ determine the contribution of the removal region. The training loss is
+Let $e_i$ denote the mean squared velocity prediction error across channels at each of the $N$ positions in the video latent. Weight $a_i$ is the fraction of masked pixels in an $8\times8$ block over four frames. We repeat the first frame four times and group the remaining frames in fours. The loss is
 \begin{equation}
- L_{\rm train}=\frac{1}{2N}\sum_i e_i+
+ L_v=\frac{1}{2N}\sum_i e_i+
  \frac{\sum_i a_i e_i}{2\sum_i a_i}.
 \end{equation}
 The first term measures error across the entire video latent. The second gives the removal region substantial weight even when the object occupies a small fraction of the frame.
 
-For validation, we selected 12 scenes with different environment configurations. Each scene provided two tasks, removing $A$ and removing $B$. We used the same noise realisation for a given scene at every checkpoint, with $\sigma=0.5$. Figure~\ref{fig:train} shows $L_{\rm train}$ for the two tasks.
+For validation, we selected 12 scenes with different environment configurations. Each scene provided two tasks, removing $A$ and removing $B$. We used the same noise realisation for a given scene at every checkpoint, with $\sigma=0.5$. Figure~\ref{fig:train} shows $L_v$ for the two tasks.
 
 \begin{figure}[htbp]
 \centering
@@ -200,11 +200,11 @@ For validation, we selected 12 scenes with different environment configurations.
 \label{fig:train}
 \end{figure}
 
-After one epoch, mean $L_{\rm train}$ across the 24 tasks had fallen by 25.37\%. The loss decreased for both removal tasks in every validation scene. After the first 864 examples, the mean reduction was already 18.33\%.
+After one epoch, mean $L_v$ across the 24 tasks had fallen by 25.37\%. The loss decreased for both removal tasks in every validation scene. After the first 864 examples, the mean reduction was already 18.33\%.
 
-In a separate experiment on real footage, we used ten of fifteen publicly available videos for training and five to check the annotations. For some training examples, we reconstructed the background from neighbouring frames. For others, we composited a cut-out object onto a different video and kept the original video as the reference. Alternative crops accounted for 171 of the 350 training examples. All excerpts from the same recording belonged to a single split.
+We used ten of fifteen public videos for training and five to check the annotations. We either reconstructed the background from neighbouring frames or pasted a cut-out object onto another video, keeping the original as the reference. Alternative crops accounted for 171 of 350 examples. Each recording belonged to one split.
 
-When training the adapter on prefilled inputs, we alternated between two objectives. In half of the examples, the model predicted velocity from a noisy reference latent. In the other half, it started from noise and performed several generation steps. We then measured how accurately the model recovered the reference latent and its changes over time.
+We trained two independent adapters on real footage, one on the input video and one on the video with prefilled masks. On odd-numbered examples the model predicted velocity from a noisy reference latent. On even-numbered examples it started from noise. After several generation steps, we measured reconstruction error in the reference latent and its temporal differences.
 
 Let $z_s$ be the intermediate latent after several generation steps, $s$ the remaining fraction of the path from noise to the reference, and $v_\theta$ the predicted velocity. The reconstruction residual is $r=z_s-sv_\theta-z_Y$. We use the smooth absolute error $\rho(x)=\sqrt{x^2+10^{-4}}-0.01$. Let $\overline\rho_i(r)$ denote its mean over channels at position $i$. The weighted mean over all positions is
 \begin{equation}
@@ -217,9 +217,9 @@ Let $a_i^+$ be the maximum value of $a$ in a $3\times3$ neighbourhood at the sam
  L_{\rm rec}=
  \frac{0.8\Phi(r,w)+0.2\Phi(\Delta_t r,w^\prime)}{s}.
 \end{equation}
-We used $s=0.25$ and $s=0.5$ and backpropagated only through the final generation step. We averaged gradients over four examples per update. Each parameter used an adaptive step based on moving averages of the gradient and its square, with decoupled weight decay.
+We used $s=0.25$ and $s=0.5$ and backpropagated only through the final generation step. We averaged gradients over up to four examples per update. Each parameter used an adaptive step based on moving averages of the gradient and its square, with decoupled weight decay.
 
-We selected the adapter checkpoint on 34 PROVE-M videos~\cite{prove}. The selection score combined relative errors inside and outside the mask with the error in frame-to-frame changes, using weights of 0.65, 0.15 and 0.20, respectively. We retained the checkpoint after 44 updates, corresponding to 176 training examples.
+Before colour correction, we compared checkpoints after 176 and 350 real-video examples on 34 clips from PROVE-M~\cite{prove}. We divided the mean errors inside and outside the mask and in frame-to-frame changes by their counterparts with the same initial fill and no adapter. The checkpoint after 176 examples (44 updates) gave the smaller weighted sum with respective weights of 0.65, 0.15 and 0.20.
 
 \subsection{Comparison on real videos}
 We evaluated the method on 50 pairs of VORD videos. Each pair consists of the input and a reference showing the scene without the selected object. We held these videos out of training and parameter selection. We sampled 33 evenly spaced frames from each video at $256\times144$ pixels, swapping width and height for portrait videos.
@@ -269,6 +269,9 @@ ProPainter & 0.05135 & 0.01578 & 0.02500 & 0.02526\\
 Synthetic LoRA & 0.03440 & 0.02493 & 0.02434 & 0.00992\\
 Real-video LoRA & 0.03198 & 0.02401 & 0.02267 & 0.00925\\
 Correction only & 0.02245 & 0.02402 & 0.01458 & 0.01224\\
+LoRA and correction & 0.02244 & 0.02401 & 0.01457 & 0.01225\\
+\midrule
+Input preparation & 0.03157 & 0.02387 & 0.02040 & 0.00880\\
 No correction & 0.03155 & 0.02387 & 0.02038 & 0.00880\\
 No adapter & 0.02293 & 0.02387 & 0.01345 & 0.01157\\
 Full method & 0.02292 & 0.02387 & 0.01344 & 0.01157\\
@@ -276,13 +279,15 @@ Full method & 0.02292 & 0.02387 & 0.01344 & 0.01157\\
 \end{tabular}
 \end{table}
 
-The lower part of Table~\ref{tab:final} isolates individual processing steps. We first applied the two adapters trained separately on synthetic and real footage to CASPER-Wan. We then applied the correction alone to the output of the original model. In the next two experiments, we removed either the correction or the adapter from the full method while keeping the initial fill and background prompt fixed.
+The second group in Table~\ref{tab:final} uses inputs without prefilling. Its first two rows compare adapters trained on synthetic scenes and on real footage. The second adapter gave 7.02\% lower mean colour error. We tested colour correction both alone and with the real-video adapter.
+
+In the third group we prefilled the mask and supplied a background description. We tested that preparation alone, then added the adapter or the correction separately. The last row combines all three steps.
 
 We computed the percentage reduction in error as $G=100(1-\overline E_{\rm full}/\overline E_{\rm base})$, where the overbar denotes the mean across 50 clips. For each comparison, we drew 20,000 bootstrap samples of 50 clips with replacement. Both methods were evaluated on the same clips in each sample. The 2.5th and 97.5th percentiles of $G$ give the 95\% confidence interval in Table~\ref{tab:rel}. The last column counts the clips on which the full method achieved a lower error.
 
 \begin{table}[htbp]
 \centering
-\caption{Reduction in masked colour error with the full method}
+\caption{Reduction in masked colour and edge errors with the full method}
 \label{tab:rel}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -290,20 +295,28 @@ We computed the percentage reduction in error as $G=100(1-\overline E_{\rm full}
 \toprule
 Baseline & $G$ (\%) & 95\% CI (\%) & Clips\\
 \midrule
+\multicolumn{4}{c}{Colour error $E(M)$}\\
 CASPER-Wan & 28.39 & $[14.54,\,40.92]$ & 46/50\\
 ROSE & 61.01 & $[46.34,\,71.38]$ & 49/50\\
 ProPainter & 55.37 & $[37.39,\,68.05]$ & 47/50\\
 No correction & 27.38 & $[19.82,\,36.37]$ & 47/50\\
-No adapter & 0.08 & $[-0.004,\,0.139]$ & 35/50\\
+No adapter & 0.076 & $[-0.004,\,0.139]$ & 35/50\\
+\midrule
+\multicolumn{4}{c}{Edge error $E_g$}\\
+CASPER-Wan & 40.73 & $[33.58,\,46.75]$ & 48/50\\
+ROSE & 62.66 & $[56.36,\,67.95]$ & 48/50\\
+ProPainter & 46.24 & $[37.17,\,53.33]$ & 46/50\\
+No correction & 34.05 & $[27.85,\,39.71]$ & 47/50\\
+No adapter & 0.099 & $[0.035,\,0.171]$ & 33/50\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-For all three baseline models, the lower endpoint of the confidence interval exceeded 10\%. The correction accounted for most of the reduction in colour error. With the initial fill and correction held fixed, adding the adapter reduced the error in 35 of the 50 clips. The reduction in mean error was 0.08\% (Table~\ref{tab:rel}).
+For both metrics, the lower confidence limit exceeded 10\% against all three baselines (Table~\ref{tab:rel}). The correction contributed most of the gain. With input preparation and correction fixed, the adapter reduced mean colour error by 0.076\% and edge error by 0.099\%. The interval includes zero for colour and lies above zero for edges.
 
-The full method reconstructed edges inside the mask more accurately than the original CASPER-Wan in 48 of the 50 clips. Mean $E_g$ fell by 40.73\%, with a 95\% confidence interval of 33.58\% to 46.75\%.
+The full method reduced mean edge error by 40.73\% relative to CASPER-Wan, with improvements on 48 of the 50 clips.
 
-Among the variants in Table~\ref{tab:final}, correction alone gave the lowest colour error. Compared with that configuration, the full method reconstructed edges more accurately and reduced the error in frame-to-frame changes by 5.50\%. Prefilling the mask and applying the adapter without the final correction gave the lowest $E_t$.
+The adapter and correction without input preparation gave the lowest colour error in Table~\ref{tab:final}. Relative to this combination, the full system reduced edge error by 7.75\% and frame-to-frame error by 5.51\%.
 
 To check inequality~(\ref{eq:bound}), we compared the outputs of the same adapter before and after correction. Each point in Fig.~\ref{fig:bound} represents one clip. The dashed line marks $\Delta E=b_M$.
 
@@ -380,18 +393,18 @@ This difference is also visible in the reconstructed shapes. The third column of
 In frame 17, both the input images and the regions $H$ coincide within each pair. The five frames in which the object was visible improved its reconstruction in all four cases. The mean error in frame 17 fell by 80.2\%.
 
 \subsection{Real footage with known reference frames}
-We selected 209 clips from publicly available footage and checked the masks of 266 objects in 42 categories by inspecting five frames per clip. People were the most frequent category. We added a moving post to 22 clips. The original footage gives the true colour of every pixel covered by the post. Figure~\ref{fig:hybrid} uses frames by Robert Nunnally and Regina Hart, released under CC~BY~2.0.
+We selected 209 public video clips, checking five frames per clip for masks of 266 objects across 42 classes. We added a moving post to 22 clips. The original footage gives the true colour of each pixel hidden by the post. We used the original CASPER-Wan for removal with 16 steps and no mask dilation. Figure~\ref{fig:hybrid} shows frame 17 from each of two clips by Robert Nunnally and Regina Hart (CC~BY~2.0).
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/en/detection.png}
-\caption{Segmentation and reconstruction of a bird and a giraffe after removal of the post}
+\caption{Post removal. The last column shows the predicted mask on the output in white and the annotation boundary in blue}
 \label{fig:hybrid}
 \end{figure}
 
 In the first example, the bird's plumage and a branch behind it are visible after removal. In the second, the giraffe's neck and legs are visible. In all 22 clips, the colour error on the hidden part of the object exceeded the error over the full removal mask. The mean error on the hidden part was 84.2\% higher.
 
-We measured mask intersection over union (IoU), denoted by $K$. The YOLO11s-seg instance segmentation network~\cite{yolo} produced masks of the target class in both videos. We selected the mask with the highest IoU against the annotation. A missed detection of a supported class scored zero. We computed Boundary IoU, $K_b$, on two-pixel inner bands along the contours (Table~\ref{tab:hybrid}).
+The YOLO11s-seg instance segmentation network~\cite{yolo} detected instances of the target class in the reference and restored frames. We selected the mask with the highest $K$ against the annotation. A missed detection of a supported class scored zero. We computed Boundary IoU, $K_b$, on two-pixel inner bands along the contours (Table~\ref{tab:hybrid}).
 
 \begin{table}[htbp]
 \centering
@@ -415,16 +428,16 @@ Boundary IoU $K_b$ & 0.7548 & 0.4976\\
 \end{tabular}
 \end{table}
 
-We evaluated shape on 266 frames from 21 clips, each with at least one tenth of the object occluded. We averaged scores within clips and then across clips.
+Shape scores cover 266 frames from 21 clips, each with at least 10\% of the object occluded. We averaged first within clips and then across clips.
 
-In the remaining clip, the post obscured a moose. The segmentation network lacks this class and cannot produce a moose mask even in the reference. A missed detection here reveals nothing about the reconstructed contour. Colour evaluation requires only the original pixels and covers all 22 clips.
+The remaining clip shows a moose, a class absent from the segmenter's vocabulary. It cannot return a moose mask even on the reference, so a missed detection gives no information about contour quality. Colour evaluation uses the original pixels from all 22 clips.
 
-Relative to the reference, Boundary IoU fell by 34.1\%, while whole-mask IoU fell by 10.6\%. Comparing contours exposed discrepancies that had little effect on the total area of intersection.
+Boundary IoU fell by 34.1\% relative to the reference, compared with 10.6\% for the whole mask. The narrower band exposed differences near the contour.
 
 \subsection{Evaluating temporal consistency}
-Suppose a pixel has the same colour offset from the reference in every frame. Reversing the sign of that offset from frame to frame creates flicker while leaving the mean absolute error unchanged. To distinguish these cases, we need to account for how the error changes over time.
+A constant colour offset and one that alternates in sign have the same mean absolute error. The second produces flicker, which we can detect by measuring how the error changes over time.
 
-Consider one colour channel along a point trajectory. Let $h$ denote the sequence of predictions, $z$ its smoothed version and $D_1$ the first-difference matrix. For $\mu>0$ and $\gamma\geq0$, the minimiser of
+Along a point trajectory, let $h$ denote the predictions for one channel, $z$ their smoothed values and $D_1$ the first-difference matrix. For $\mu>0$ and $\gamma\geq0$, the minimiser of
 \begin{equation}
  J(z)=\mu\|z-h\|_2^2+\gamma\|D_1z\|_2^2
 \end{equation}
@@ -432,20 +445,20 @@ satisfies
 \begin{equation}
  (\mu I+\gamma D_1^{\mathsf T}D_1)z=\mu h .
 \end{equation}
-For an eigenvector of $D_1^{\mathsf T}D_1$ with eigenvalue $\nu$, smoothing multiplies the signal amplitude by $\mu/(\mu+\gamma\nu)$. The constant component has $\nu=0$, so its multiplier is one. Smoothing thus attenuates flicker while preserving a constant colour offset.
+Along an eigenvector of $D_1^{\mathsf T}D_1$ with eigenvalue $\nu$, smoothing scales the amplitude by $\mu/(\mu+\gamma\nu)$. The multiplier is one at $\nu=0$. Smoothing therefore attenuates flicker while preserving a constant offset.
 
-To measure both distortions, we introduce a loss that bounds the contribution of temporal error. Let $r(p)=\widehat Y(p)-Y(p)$ be the colour residual and let $C=E(H)$. For every point $p$ in the hidden region $H$, we choose two neighbours $q$, one horizontal and one vertical. At an image boundary we take the neighbour in the opposite direction. We define $B_s$ as the mean of $|r_c(p)-r_c(q)|$ over all such pairs and colour channels $c$.
+To evaluate completed videos, we introduce a score that bounds the contribution of temporal error. Let $r(p)=\widehat Y(p)-Y(p)$ be the colour residual and let $C=E(H)$. For every point $p$ in the hidden region $H$, we choose two neighbours $q$, one horizontal and one vertical. At an image boundary we take the neighbour in the opposite direction. We define $B_s$ as the mean of $|r_c(p)-r_c(q)|$ over all such pairs and colour channels $c$.
 
-To compare the colour of the same point at different times, we track it in the reference video using the Lucas--Kanade method~\cite{lk}. We match points at intervals of 1, 4 and 16 frames, tracking backwards if too few frames remain. We retain a pair if the matched point lies on the object and the forward--backward tracking error is less than half a pixel. For a tracking error of $e$ pixels, the pair receives weight $w=1-e$.
+We track up to 32 points per frame in $H$ by estimating local optical flow in the reference video~\cite{lk} over intervals of 1, 4 and 16 frames. We keep a match if it lies on the object and the forward--backward error $e$ is below half a pixel. Its weight is $w=1-e$.
 
-Let $\mathcal P_s$ denote the set of these pairs at interval $s$. We set $v_q=1$ if point $q$ is visible in the second frame and $v_q=0$ otherwise. A pair in which a hidden point becomes visible then contributes twice as much to the numerator of the temporal error
+Let $\mathcal P_s$ contain the matched pairs at interval $s$. We set $v_q=1$ if point $q$ is visible in the second frame and zero otherwise. A newly visible point contributes twice as much to the numerator of the temporal error
 \begin{equation}
  D_s=\frac{\sum_{(p,q)\in\mathcal P_s} w(1+v_q)
  \|r(p)-r(q)\|_1}{3\sum_{(p,q)\in\mathcal P_s} w}.
 \end{equation}
-We average $D_s$ over intervals with at least eight valid pairs and denote the result by $D$. If the 16-frame interval has too few pairs, we also check an eight-frame interval. When no interval qualifies, only the spatial error contributes to the score.
+Let $D$ be the mean of $D_s$ over intervals with at least eight valid pairs. If no interval qualifies, only spatial error contributes.
 
-If masks are available in the reference and reconstructed videos, we can also measure shape changes. We set $J=1-K$ for the masks and $J_b=1-K_b$ for their inner boundary bands. The spatial component of the loss is
+When reference and output masks are available, we set $J=1-K$ for the masks and $J_b=1-K_b$ for their inner boundary bands. The spatial component of the score is
 \begin{equation}
 \begin{aligned}
  P={}&0.35 C+0.15 B_s\\
@@ -457,13 +470,13 @@ where $u$ is the fraction of frames in which the object is occluded. We omit the
  L_\lambda=P+\lambda\frac{PD}{P+D+\varepsilon},
  \qquad \varepsilon=10^{-7}.
 \end{equation}
-Since $P$ and $D$ are nonnegative, $P\leq L_\lambda\leq(1+\lambda)P$ for $\lambda\geq0$. This bound controls how strongly flicker affects the score. At $\lambda=0.25$, reducing temporal error cannot offset an increase in spatial error of more than 25\%. For equal, positive spatial errors, the more stable sequence receives the lower score.
+Since $P,D\geq0$, $P\leq L_\lambda\leq(1+\lambda)P$ for $\lambda\geq0$. At $\lambda=0.25$, reducing flicker cannot offset an increase in spatial error exceeding 25\%. With equal positive spatial errors, the more stable sequence scores lower.
 
-We tested the sensitivity of the score to controlled distortions on 266 annotated objects. In the middle 17 frames, we compared a constant colour offset with flicker of the same amplitude. Two further tests increased blur and eroded the object mask. In the erosion test, we measured an inner boundary one pixel wide. In all three tests the score rose for every object. Table~\ref{tab:loss} gives the means.
+In the distortion tests on 266 objects we tracked forward in time and applied distortions in the middle 17 frames. We compared same-sign and alternating colour offsets of magnitude $\min(0.08,y,1-y)$ for channel value $y$. We also increased Gaussian blur and eroded the masks. For erosion we used a one-pixel inner boundary. The score rose for every object in all three tests (Table~\ref{tab:loss}).
 
 \begin{table}[htbp]
 \centering
-\caption{Sensitivity of the loss to controlled distortions}
+\caption{Sensitivity of the score to controlled distortions}
 \label{tab:loss}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -478,7 +491,7 @@ Mask erosion, 1 and 3 pixels & 0.14204 & 0.20385\\
 \end{tabular}
 \end{table}
 
-On the screen scenes, we measured how often the proposed score and the structural similarity index (SSIM)~\cite{ssim} ranked two reconstructions in the same order. For each scene and coverage level, we paired clips with different occlusion durations. We computed SSIM on object $B$ in the central frame and evaluated $L_\lambda$ without the shape term.
+We paired clips with different occlusion durations at fixed screen coverage within each scene. When too few frames remained, we tracked backwards over the same interval. We compared the ranking by structural similarity (SSIM)~\cite{ssim} on object $B$ in the middle frame with the ranking by $L_\lambda$ over the clip, omitting the shape term.
 
 We tested $\lambda\in\{0.125,\,0.25,\,0.5\}$ on the crate and monitor scenes. The first two values tied for the most agreements. We chose $\lambda=0.25$ for the held-out vehicle scenes (Table~\ref{tab:ranking}).
 
@@ -498,38 +511,38 @@ $P$ alone & 101 & 103\\
 \end{tabular}
 \end{table}
 
-The proposed score agreed with SSIM in 102 of 110 held-out comparisons, 27.5\% more often than the weighted sum and one agreement fewer than the spatial term alone. The temporal term also distinguished flicker from a constant colour offset of equal amplitude.
+The proposed score agreed with SSIM in 102 of 110 held-out comparisons, 27.5\% more often than the weighted sum and one agreement fewer than the spatial term alone. The temporal term also distinguished flicker from a same-sign colour offset of equal amplitude.
 
 \section{Conclusion}
 Our method combines low-rank adaptation of CASPER-Wan with an initial fill and a final colour correction derived from aligned frames. The lower bound on the gain from correction was positive for 41 of the 50 VORD clips.
 
 Relative to CASPER-Wan, mean absolute colour error inside the mask fell by 28.39\% and edge error by 40.73\%. The full method improved colour in 46 clips and edges in 48. The correction contributed most of the colour gain.
 
-Our 2,700 synthetic scenes provided 5,400 tasks with exact references. One epoch of LoRA training reduced validation loss for velocity prediction by 25.37\%. In a separate experiment, five frames showing the object in a 33-frame clip reduced hidden-region error by 80.6\% relative to full occlusion throughout.
+Our 2,700 synthetic scenes provided 5,400 tasks with exact references. One epoch of LoRA training reduced velocity prediction loss on 24 validation tasks by 25.37\%. In a separate experiment, five frames showing the object in a 33-frame clip reduced hidden-region error by 80.6\% relative to full occlusion throughout.
 
-The annotations separate the hidden part of the retained object from the background. In real footage with an added occluder, the mean error there exceeded the full-mask error by 84.2\%. The proposed score also captures temporal changes and distinguishes flicker from a constant colour offset.
+The annotations separate the hidden part of the retained object from the background. In real footage with an added occluder, the mean error there exceeded the full-mask error by 84.2\%. The proposed score also captures temporal changes and distinguishes flicker from a same-sign colour offset.
 
 \renewcommand{\refname}{References}
 \begin{thebibliography}{99}
 \raggedright
 \urlstyle{same}
-\bibitem{vord} VORD, “Camera-captured split,” Hugging Face, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/zangxh/VORD}
+\bibitem{vord} VORD, “Camera-captured split,” Hugging Face, 2026, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/zangxh/VORD}
 \bibitem{board} P.~S. Chikin and M.~V. Zaytsev, “A chess assistant based on computer vision,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Scientific and Technological Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 26 Dec. 2025, vol.~5, 2026, pp.~130--138 (in Russian). EDN WGMRPT.
 \bibitem{newson} A.~Newson, A.~Almansa, M.~Fradet et al., “Video inpainting of complex scenes,” \emph{SIAM Journal on Imaging Sciences}, vol.~7, no.~4, pp.~1993--2019, 2014. \href{https://doi.org/10.1137/140954933}{doi: 10.1137/140954933}.
 \bibitem{e2} Z.~Li, C.-Z.~Lu, J.~Qin et al., “Towards an end-to-end framework for flow-guided video inpainting,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2022, pp.~17541--17550. \href{https://doi.org/10.1109/CVPR52688.2022.01704}{doi: 10.1109/CVPR52688.2022.01704}.
 \bibitem{prop} S.~Zhou, C.~Li, K.~C.~K. Chan and C.~C. Loy, “ProPainter: Improving propagation and transformer for video inpainting,” in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis.}, 2023, pp.~10443--10452. \href{https://doi.org/10.1109/ICCV51070.2023.00961}{doi: 10.1109/ICCV51070.2023.00961}.
 \bibitem{taco} R.~Lu, Y.~Chen, Y.~Liu et al., “TACO: Taming diffusion for in-the-wild video amodal completion,” in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis.}, 2025, pp.~13639--13650. \href{https://doi.org/10.1109/ICCV51701.2025.01266}{doi: 10.1109/ICCV51701.2025.01266}.
 \bibitem{lee} Y.-C.~Lee, E.~Lu, S.~Rumbley et al., “Generative Omnimatte: Learning to decompose video into layers,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2025, pp.~12522--12532. \href{https://doi.org/10.1109/CVPR52734.2025.01168}{doi: 10.1109/CVPR52734.2025.01168}.
-\bibitem{casper} Generative Omnimatte, “CASPER model weights and inference,” GitHub, accessed 26 Dec. 2026. \url{https://github.com/gen-omnimatte/gen-omnimatte-public}
+\bibitem{casper} Generative Omnimatte, “CASPER model weights and inference,” GitHub, 2025, accessed 26 Dec. 2026. \url{https://github.com/gen-omnimatte/gen-omnimatte-public}
 \bibitem{rose} C.~Miao, Y.~Feng, J.~Zeng et al., “ROSE: Remove objects with side effects in videos,” \emph{Advances in Neural Information Processing Systems}, vol.~38, pp.~165601--165623, 2025. \href{https://doi.org/10.52202/085713-4988}{doi: 10.52202/085713-4988}.
 \bibitem{lora} E.~J. Hu, Y.~Shen, P.~Wallis et al., “LoRA: Low-rank adaptation of large language models,” arXiv:2106.09685, 2021, accessed 26 Dec. 2026. \url{https://arxiv.org/abs/2106.09685}
-\bibitem{furniture} S.~Askari Hemmat, “Using synthetic data from Unreal Engine to train a furniture segmentation model,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Scientific and Technological Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 30 May 2025, vol.~4, pp.~13--16 (in Russian). EDN FMSJUI.
+\bibitem{furniture} S.~Askari Hemmat, “Using synthetic data from Unreal Engine to train a furniture segmentation model,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Scientific and Technological Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 30 May 2025, vol.~4, 2025, pp.~13--16 (in Russian). EDN FMSJUI.
 \bibitem{provepaper} F.~Li, S.~You, J.~Hu et al., “PROVE: A Perceptual RemOVal cohErence Benchmark for Visual Media,” arXiv:2605.14534, 2026, accessed 26 Dec. 2026. \url{https://arxiv.org/abs/2605.14534}
 \bibitem{boundary} B.~Cheng, R.~Girshick, P.~Doll\'ar et al., “Boundary IoU: Improving object-centric image segmentation evaluation,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2021, pp.~15329--15337. \href{https://doi.org/10.1109/CVPR46437.2021.01508}{doi: 10.1109/CVPR46437.2021.01508}.
 \bibitem{data} A.~K. Miroshnichenko and P.~I. Ibragimov, “Selective object removal in video,” dataset of paired scenes, controlled occlusions and annotated real videos, Hugging Face, 2026, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects}
 \bibitem{code} A.~K. Miroshnichenko and P.~I. Ibragimov, “Selective object removal from video,” code and results, GitHub, 2026, accessed 26 Dec. 2026. \url{https://github.com/r0shn1ch/cv_article}
-\bibitem{prove} PROVE-Bench, “PROVE-M paired videos,” Hugging Face, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/xiaomi-research/PROVE-Bench}
-\bibitem{yolo} Ultralytics, “YOLO11 instance segmentation,” Ultralytics documentation, accessed 26 Dec. 2026. \url{https://docs.ultralytics.com/models/yolo11/}
+\bibitem{prove} PROVE-Bench, “PROVE-M paired videos,” Hugging Face, 2026, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/xiaomi-research/PROVE-Bench}
+\bibitem{yolo} Ultralytics, “YOLO11 instance segmentation,” Ultralytics documentation, 2024, accessed 26 Dec. 2026. \url{https://docs.ultralytics.com/models/yolo11/}
 \bibitem{lk} B.~D. Lucas and T.~Kanade, “An iterative image registration technique with an application to stereo vision,” in \emph{Proc. 7th Int. Joint Conf. Artif. Intell.}, 1981, vol.~2, pp.~674--678.
 \bibitem{ssim} Z.~Wang, A.~C. Bovik, H.~R. Sheikh and E.~P. Simoncelli, “Image quality assessment: From error visibility to structural similarity,” \emph{IEEE Transactions on Image Processing}, vol.~13, no.~4, pp.~600--612, 2004. \href{https://doi.org/10.1109/TIP.2003.819861}{doi: 10.1109/TIP.2003.819861}.
 \end{thebibliography}
