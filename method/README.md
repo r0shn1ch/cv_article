@@ -7,9 +7,10 @@ python verify_results.py
 python check_tables.py
 python check_synthetic.py
 python check_background.py
+python check_detail.py
 ```
 
-The first two scripts aggregate the VORD results, recompute the seven tables, check paired comparisons and verify example order against the training logs. The other scripts check the synthetic validation loss, Blender annotations, occlusion comparisons and lower bound on the error reduction from colour correction. All four run on saved measurements without retraining.
+The first two scripts aggregate the VORD results, recompute the seven tables, check paired comparisons and verify example order against the training logs. The next two scripts check the synthetic validation loss, Blender annotations, occlusion comparisons and lower bound on the error reduction from colour correction. The final script checks the lettering example in Fig. 1. All five run on saved measurements without retraining.
 
 ## Processing steps
 
@@ -42,3 +43,9 @@ The [hidden-region score](loss14.py) uses [spatial and temporal correspondences]
 | V. Real footage with an added post | [Colour](../measurements/hybrid.csv) and [masks and boundaries](../measurements/segmentation.csv) |
 | VI. Controlled distortions | [Per object](../measurements/defects.csv) |
 | VII. Agreement with the SSIM ranking | [Parameter selection](../measurements/validation.csv) and [held-out scenes](../measurements/holdout.csv) |
+
+## Detail in Fig. 1
+
+The [detail check](../check_detail.py) reads a [reference crop, two model outputs and the removal mask](../measurements/vord036_detail.npz) for frame 16 of VORD clip 036. Frame numbers start at 1. Pixel coordinates start at 0. The comparison window is `y = 53:79, x = 119:166` in NumPy slice notation. The reference includes one additional column at the left edge.
+
+For the reconstruction comparison, the script measures the RGB mean absolute error of each prediction against the same reference on a scale from 0 to 1. For the one-pixel control, it replaces each reference pixel in the window with the reference pixel immediately to its left. Outside the window, the error is zero. The sum of absolute differences is therefore identical in both regions. Averaging over the whole mask scales the local value by 1,222 / 7,826.

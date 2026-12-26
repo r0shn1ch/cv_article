@@ -21,7 +21,9 @@ The lower left shows the original CASPER-Wan output. The lower right shows the s
 
 ![Frame 16 and the same enlarged region of the bus in the baseline, reconstruction and reference](figures/en/bus_close.png)
 
-In frame 16, the white bus completely covers the letters VIP. Each enlarged view shows the same 47 × 26 pixel region. The colour error in that region fell by **48.5%**.
+In frame 16, the white bus completely covers the letters VIP. Each enlarged view shows the same 47 × 26 pixel region. The full method reduced mean absolute colour error in that window by **48.5%** relative to CASPER-Wan (0.05059 to 0.02606).
+
+How much of a local error shows up in the overall score? In a separate control, we shifted the reference image one pixel to the right inside this window and left the rest of the frame unchanged. The error was **0.03936** in the window and **0.00615** across the mask. Only 1,222 of the 7,826 masked pixels were inside the window. [Reproduce both measurements](check_detail.py) using the [small archive of crops and the mask](measurements/vord036_detail.npz).
 
 ![Mean absolute colour error inside the removal mask by frame in clip 036](figures/en/time_mae.png)
 
@@ -118,6 +120,7 @@ python verify_results.py
 python check_tables.py
 python check_synthetic.py
 python check_background.py
+python check_detail.py
 ```
 
 [Method and training](method/) · [Training logs](measurements/training/) · [Seven-table check](check_tables.py) · [Checkpoint selection](measurements/selection.json) · [Fixed settings and hashes](measurements/freeze.json) · [Summary](measurements/summary.json)
@@ -133,6 +136,6 @@ The two PDF links at the top follow the files on the `main` branch. [GitHub Acti
 
 ### Image and video credits
 
-Clips 005, 036 and 045 come from [VORD](https://huggingface.co/datasets/zangxh/VORD) under [Apache 2.0](media/Apache-2.0.txt). We resized the excerpts, placed them alongside model outputs and added panel labels. The segmentation example uses Robert Nunnally's [Vermillion Flycatcher, Rillito River Park, Tucson, Arizona, April 22, 2018](https://archive.org/details/Flickr-27763747778) and Regina Hart's [Giraffe](https://archive.org/details/Flickr-27577050969) under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). We added masks, an occluder and the reconstruction. The [environment credits](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects/blob/main/controls/CREDITS.csv) list the [Poly Haven](https://polyhaven.com/license) sources.
+Clips 005, 036 and 045 come from [VORD](https://huggingface.co/datasets/zangxh/VORD) under [Apache 2.0](media/Apache-2.0.txt). We resized the excerpts, placed them alongside model outputs and added panel labels. The control archive contains cropped reference and output pixels from frame 16 of clip 036 and the corresponding removal mask. The segmentation example uses Robert Nunnally's [Vermillion Flycatcher, Rillito River Park, Tucson, Arizona, April 22, 2018](https://archive.org/details/Flickr-27763747778) and Regina Hart's [Giraffe](https://archive.org/details/Flickr-27577050969) under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). We added masks, an occluder and the reconstruction. The [environment credits](https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects/blob/main/controls/CREDITS.csv) list the [Poly Haven](https://polyhaven.com/license) sources.
 
 The class and example from the [department template](https://github.com/sadekovlar/misis-article-latex) are distributed under [LPPL 1.3c](LICENSE).

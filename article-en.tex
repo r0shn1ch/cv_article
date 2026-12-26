@@ -27,7 +27,7 @@
 \section{Introduction}
 Video editors often need to remove a passer-by or a vehicle from a shot. The edited video must show what lay behind the removed object. A nearby frame may provide a clear view of a building wall. A moving object is harder to reconstruct because it may change position, turn or leave the field of view while it is hidden.
 
-Figure~\ref{fig:bus} shows an example from VORD~\cite{vord}. A white bus passes in front of a yellow bus and hides the lettering on its side for several frames. Once the white bus is removed, the letters should retain their shape and position relative to the windows. A slight shift is easy to spot during playback even though the letters occupy only a small fraction of the frame.
+In Fig.~\ref{fig:bus}, from VORD~\cite{vord}, a white bus passes in front of a yellow bus and hides the lettering on its side. Removing the white bus should preserve the shapes of the letters and their positions relative to the windows. The lettering window covers just 15.61\% of the removal mask in frame 16, so we also measure error in the window itself.
 
 \begin{figure*}[t]
 \centering
@@ -36,27 +36,29 @@ Figure~\ref{fig:bus} shows an example from VORD~\cite{vord}. A white bus passes 
 \label{fig:bus}
 \end{figure*}
 
-The longer the lettering remains hidden, the fewer frames provide a view of it. Even the complete loss of the lettering may have little effect on the mean error over the entire removal mask. We therefore measure the error on the hidden detail itself and examine how it varies with occlusion duration.
+Longer occlusions leave fewer frames from which to recover the letters. If the letters never appear, the shape of the bus alone cannot identify the inscription.
 
 Our aim is to improve the reconstruction of colours and edges when CASPER-Wan removes selected objects from real footage.
 
-We use observations of the same scene point twice. They first provide an initial fill for the removal mask. Our main contribution is a correction applied after generation. Its weight depends on the number of observations, their dispersion and their agreement with the model prediction. We derive a lower bound on the resulting error reduction. To study occlusion duration, we compare paired videos with identical reference sequences and identical central input frames.
+We use observations of the same point twice. Before generation, we combine aligned samples with local interpolation. Our contribution is a correction to the generated image that also accounts for agreement with the model prediction. Its weight falls when observations are scarce, vary widely or disagree with the prediction. We derive a lower bound on the error reduction and study occlusion duration in videos with matched references and central frames.
 
 \section{Related Work}
 \subsection{Transferring information across frames}
-Reconstructing an occluded region requires locating the same region in other frames. Kozhukhov and Khoner~\cite{map} use frame correspondences to map the surroundings of a moving car. Object removal introduces an additional difficulty. Points inside the mask belong to the occluder, whose motion may differ from that of the background.
+Geometry sometimes identifies a hidden detail. In chess images, visible grid intersections reveal the positions of those hidden by pieces~\cite{board}. Lettering on a bus lacks this regularity. Recovering a letter requires finding the same part of the bus in other frames and accounting for its motion.
 
-Newson et al.~\cite{newson} fill missing regions by searching for similar patches across consecutive frames. This approach can reproduce repeating textures. Preserving lettering or a distinctive pattern on a vehicle requires identifying the specific patch that was hidden.
+Searching for similar patches across consecutive frames~\cite{newson} can reproduce a repeating texture. For lettering, a similar patch may contain a different character. Preserving the inscription requires precise point correspondences.
 
-E$^2$FGVI~\cite{e2} jointly learns optical flow completion, feature propagation and image synthesis. ProPainter~\cite{prop} propagates both pixels and features across frames and uses attention to refine missing regions. Both methods draw on other frames. When several observations of a point are available, their agreement matters. A point near the edge of a moving shadow, for instance, may have two distinct brightness levels.
+E$^2$FGVI~\cite{e2} jointly learns flow completion, feature propagation and image synthesis. ProPainter~\cite{prop} propagates pixels and features across frames, then refines the result with attention. Even with accurate alignment, a moving shadow can change a point's brightness. The dispersion of observations therefore matters when estimating colour.
 
 \subsection{Amodal completion and object removal}
 Amodal completion aims to reconstruct an entire object from its visible part. To train TACO~\cite{taco}, the authors artificially occlude parts of the input video and use the original footage as the reference. Selective removal gives rise to two tasks in the same scene. Removing the nearer object reveals part of the farther one. Removing the farther object requires preserving the outline of the nearer one.
 
-Generative Omnimatte~\cite{lee} decomposes a video into layers, each containing an object together with its shadow and reflections. The public implementation includes the CASPER-Wan object removal model~\cite{casper}. ROSE~\cite{rose} learns how objects affect their surroundings from paired views of scenes with and without the object. Its training data include 3D scenes. We adapt CASPER-Wan and compare the results with the generative model ROSE and the propagation-based method ProPainter. Low-rank adaptation (LoRA)~\cite{lora} lets us train small additional matrices while keeping the original model weights fixed.
+Generative Omnimatte~\cite{lee} groups an object with its shadow and reflections in a single layer. The CASPER-Wan diffusion network~\cite{casper} removes such a layer by progressively denoising a video latent. ROSE~\cite{rose} learns from paired views of scenes with and without the object. Differences between the views reveal changes in shadows and reflections.
+
+A diffusion network can fill regions hidden in every frame. When a region becomes visible, we can compare the predicted colour with observations from those frames. We adapt CASPER-Wan using low-rank adaptation (LoRA)~\cite{lora}, which trains additional matrices while keeping the original weights fixed.
 
 \subsection{Reference videos and evaluation regions}
-Repeated takes rarely reproduce the exact motion of people and cameras. In a 3D scene, we can keep all trajectories fixed and obtain pixel-level annotations. Askari Hemmat~\cite{furniture} used this approach for furniture segmentation. For object removal, it is also useful to record the view revealed when each object is removed.
+In 3D scenes we can reproduce camera and object trajectories exactly. For furniture segmentation, annotators used colour and boundary cues to outline objects in rendered interiors~\cite{furniture}. Object removal also requires a reference view of the scene behind each object.
 
 PROVE~\cite{provepaper} evaluates how well a reconstructed region fits its surroundings and how it changes between frames. Boundary IoU~\cite{boundary} compares masks within a narrow band along their contours, exposing shape errors that barely affect the overall intersection. In selective removal, both measures are especially relevant where one object hides another. We identify this region using two renders of the same scene and compare colour residuals along point trajectories, including the moment a point emerges from behind the occluder.
 
@@ -66,14 +68,14 @@ The input consists of a video $X$ and a mask $M$ of the visible part of object $
 A point $p$ specifies a frame index and pixel coordinates. The set $H=M\cap S$ is the part of $B$ hidden by $A$. Let $R=M\setminus H$ denote the remainder of the removal mask. With all three colour channels scaled to $[0,1]$, the mean absolute colour error in any nonempty region $\Omega$ is
 \begin{equation}
  E(\Omega)=\frac{1}{3|\Omega|}\sum_{p\in\Omega}
- \|\widehat Y(p)-Y(p)\|_1 .
+ \|\widehat Y(p)-Y(p)\|_1 .\label{eq:colour}
 \end{equation}
 If both parts of the mask are nonempty, then
 \begin{equation}
  E(M)=\alpha E(H)+(1-\alpha)E(R),\quad
  \alpha=\frac{|H|}{|M|}.
 \end{equation}
-The coefficient $\alpha$ is the fraction of the removal mask occupied by the hidden part of $B$. Suppose this fraction is one percent and the error on $R$ stays fixed. A change in $E(H)$ then changes $E(M)$ by only one hundredth as much. We therefore report $E(H)$ alongside the overall error whenever the objects overlap.
+The coefficient $\alpha$ is the share of the mask occupied by the hidden part of $B$. If this share is one percent and the error on $R$ stays fixed, a change in $E(H)$ affects $E(M)$ by only one hundredth as much. We therefore also report $E(H)$ whenever the objects overlap.
 
 If a detail is hidden in every frame, the video may admit more than one reconstruction. Consider two videos with identical input frames and masks but different references $Y_1$ and $Y_2$ in $H$. Given the same initial noise, the model produces the same output for both videos. The triangle inequality gives
 \begin{equation}
@@ -93,20 +95,20 @@ We created 2,700 video scenes for adapter training and evaluation~\cite{data}. T
 \label{fig:paired}
 \end{figure*}
 
-A Python program builds the environment and places two objects of different types on parallel paths. They travel in opposite directions. We vary the object colours, light direction, camera position, field of view, camera speed and the time at which the objects pass each other. The annotations cover 5,400 object trajectories across 30 types.
+We place two objects of different types on parallel paths and move them in opposite directions. We vary object colours, light direction, camera position, field of view, camera speed and the time at which the objects pass each other. The annotations cover 5,400 trajectories across 30 object types.
 
-We render each frame in three OpenGL passes. The first includes both objects. Each subsequent pass removes one object and its shadow while preserving the camera, lighting and positions of all remaining objects. We record the visible object identifier alongside each pixel's colour. In the first row of Fig.~\ref{fig:paired}, removing the ambulance reveals the side of the bus. The second task removes the bus while retaining the ambulance in front of it.
+Each frame is rasterised three times. The first pass includes both objects. Each subsequent pass removes one object and its shadow while preserving the camera, lighting and positions of all remaining objects. We record the visible object identifier and colour of each pixel. In the first row of Fig.~\ref{fig:paired}, removing the ambulance reveals the side of the bus. The other task removes the bus and retains the ambulance in front of it.
 
 Each clip contains 33 frames at $256\times144$ pixels and 12 frames per second. We retained scenes in which each object occupied more than 80 pixels in at least 18 frames and averaged at least 380 pixels per frame. The overlap had to exceed 24 pixels in at least three frames and reach 90 pixels in at least one. All scenes sharing an environment configuration belong to the same split. The training set contains 2,160 scenes, and the validation and test sets contain 270 each.
 
-Let $M_A$ and $M_B$ be the visible masks of the two objects in the input video. We obtain $S_A$ and $S_B$ from the same viewpoint after removing the other object in each case. The two regions to be reconstructed are
+Let $M_A$ and $M_B$ be the visible input masks. The mask $S_A$ shows $A$ after removing $B$, and conversely for $S_B$. The subscript on $H$ identifies the object removed. The regions in which removal reveals the other object are
 \begin{equation}
- H_{A\to B}=M_A\cap S_B,\quad
- H_{B\to A}=M_B\cap S_A .
+ H_A=M_A\cap S_B,\qquad
+ H_B=M_B\cap S_A .
 \end{equation}
-The arrow points from the removed object to the retained one. In Fig.~\ref{fig:paired}, object $A$ is closer to the camera, so $H=H_{A\to B}$.
+In Fig.~\ref{fig:paired}, $A$ is closer to the camera. Removing it reveals part of $B$, so $H=H_A$. Removing $B$ reveals no new part of $A$, so $H_B=\varnothing$.
 
-To check the annotations, we reconstructed three test scenes in Blender. We imported the original meshes and set camera and object keyframes from the recorded trajectories. We cast a ray through each pixel of the input camera. A pixel belongs to $H$ if the ray first hits $A$ and then hits $B$ when $A$ is excluded. Across 99 frames, the Blender and OpenGL masks of $H$ differed at eight pixels. The ratio of their total intersection to their total union was 0.99990.
+For an independent check, we rebuilt three test scenes from the original meshes and recorded trajectories. We cast a ray through each pixel of the input camera. A pixel belongs to $H_A$ if the ray first hits $A$ and then hits $B$ when $A$ is excluded. Across 99 frames the ray-traced and rasterised masks differed at eight pixels. The ratio of their total intersection to their total union was 0.99990.
 
 \subsection{Reconstructing the background from aligned frames}
 As the camera moves, a background point appears at different pixel coordinates. We estimate the translation and scale change between adjacent frames from points outside the removal mask, then align all frames in a common coordinate system. To keep colours from the object out of the background estimate, we exclude pixels within the mask dilated by three pixels.
@@ -150,7 +152,7 @@ The corrected pixel colour inside the mask, before rounding, is
  \widehat y=g+\omega(b^\ast-g),\quad
  \omega=\min(0.9,w_0e^{-\eta}).
 \end{equation}
-For $n\leq1$, the prediction is unchanged. We selected the parameters on a separate validation set. The implementation is available in the project repository~\cite{code}.
+For a point seen once, $n=1$ and $d=0$. Its weight is $1/6$ in the initial fill and zero in the final correction. It influences the input while leaving the predicted colour unchanged. We selected the parameters on a separate validation set. The project repository provides the code~\cite{code}.
 
 \subsection{When does the correction reduce error?}
 We can derive a sufficient condition for the correction to reduce the error. Let $e_p(c)=\|c/255-Y(p)\|_1/3$ be the error of an 8-bit colour $c$ at point $p$. Since $0\leq\omega_p\leq1$, convexity of the norm gives
@@ -215,14 +217,16 @@ Let $a_i^+$ be the maximum value of $a$ in a $3\times3$ neighbourhood at the sam
  L_{\rm rec}=
  \frac{0.8\Phi(r,w)+0.2\Phi(\Delta_t r,w^\prime)}{s}.
 \end{equation}
-We used $s=0.25$ and $s=0.5$ and backpropagated only through the last generation step. AdamW updated the parameters after every four examples.
+We used $s=0.25$ and $s=0.5$ and backpropagated only through the final generation step. We averaged gradients over four examples per update. Each parameter used an adaptive step based on moving averages of the gradient and its square, with decoupled weight decay.
 
 We selected the adapter checkpoint on 34 PROVE-M videos~\cite{prove}. The selection score combined relative errors inside and outside the mask with the error in frame-to-frame changes, using weights of 0.65, 0.15 and 0.20, respectively. We retained the checkpoint after 44 updates, corresponding to 176 training examples.
 
 \subsection{Comparison on real videos}
 We evaluated the method on 50 pairs of VORD videos. Each pair consists of the input and a reference showing the scene without the selected object. We held these videos out of training and parameter selection. We sampled 33 evenly spaced frames from each video at $256\times144$ pixels, swapping width and height for portrait videos.
 
-In frame 16 of clip 036, the white bus completely hides the lettering on the yellow bus. Figure~\ref{fig:bus} enlarges the same $47\times26$ pixel region in each view. The letters and the light line underneath them are clearer after correction. The colour error in this region fell by 48.5\% relative to the original CASPER-Wan. Figure~\ref{fig:time} plots the error over the full mask in each frame.
+In a control experiment on reference frame 16 of clip 036, we shifted the lettering one pixel to the right. Each pixel in the $47\times26$ window in Fig.~\ref{fig:bus} took the colour of its left neighbour in the reference. All other pixels stayed fixed. The colour error was 0.03936 in the window and 0.00615 over the mask. In~(\ref{eq:colour}) the sum of errors is the same in both regions, but the mask covers 6.4 times the area of the window.
+
+When removing the white bus, the full method recovered the letters and the line beneath them more clearly. Error in the same window fell by 48.5\% relative to CASPER-Wan. Figure~\ref{fig:time} plots the full-mask error by frame.
 
 \begin{figure}[htbp]
 \centering
@@ -387,7 +391,7 @@ We selected 209 clips from publicly available footage and checked the masks of 2
 
 In the first example, the bird's plumage and a branch behind it are visible after removal. In the second, the giraffe's neck and legs are visible. In all 22 clips, the colour error on the hidden part of the object exceeded the error over the full removal mask. The mean error on the hidden part was 84.2\% higher.
 
-To assess shape, we computed the intersection over union (IoU) of object masks. YOLO11s-seg~\cite{yolo} segmented objects of the target class in both the reference and the reconstructed videos. We selected the mask with the highest IoU against the annotation and assigned a score of zero to a missed detection. For Boundary IoU, we compared inner bands two pixels wide along the contours of the two masks. Table~\ref{tab:hybrid} reports these results.
+We measured mask intersection over union (IoU), denoted by $K$. The YOLO11s-seg instance segmentation network~\cite{yolo} produced masks of the target class in both videos. We selected the mask with the highest IoU against the annotation. A missed detection of a supported class scored zero. We computed Boundary IoU, $K_b$, on two-pixel inner bands along the contours (Table~\ref{tab:hybrid}).
 
 \begin{table}[htbp]
 \centering
@@ -405,13 +409,15 @@ Visible part of the object & 22 & 0.04981\\
 \midrule
 Agreement with annotation & Reference & Output\\
 \midrule
-Object IoU & 0.9574 & 0.8558\\
-Boundary IoU & 0.7548 & 0.4976\\
+Object IoU $K$ & 0.9574 & 0.8558\\
+Boundary IoU $K_b$ & 0.7548 & 0.4976\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-We assessed shape in 266 frames from 21 clips, each with at least one tenth of the object occluded. We averaged scores first over frames within a clip and then over clips. For the moose, a category absent from the model's vocabulary, we measured only the colour error.
+We evaluated shape on 266 frames from 21 clips, each with at least one tenth of the object occluded. We averaged scores within clips and then across clips.
+
+In the remaining clip, the post obscured a moose. The segmentation network lacks this class and cannot produce a moose mask even in the reference. A missed detection here reveals nothing about the reconstructed contour. Colour evaluation requires only the original pixels and covers all 22 clips.
 
 Relative to the reference, Boundary IoU fell by 34.1\%, while whole-mask IoU fell by 10.6\%. Comparing contours exposed discrepancies that had little effect on the total area of intersection.
 
@@ -439,7 +445,7 @@ Let $\mathcal P_s$ denote the set of these pairs at interval $s$. We set $v_q=1$
 \end{equation}
 We average $D_s$ over intervals with at least eight valid pairs and denote the result by $D$. If the 16-frame interval has too few pairs, we also check an eight-frame interval. When no interval qualifies, only the spatial error contributes to the score.
 
-If masks of the retained object are available in the reference and reconstructed videos, we can also measure shape changes. Let $J$ be one minus the IoU of the masks, and let $J_b$ be one minus the IoU of their inner boundary bands. The spatial component of the loss is
+If masks are available in the reference and reconstructed videos, we can also measure shape changes. We set $J=1-K$ for the masks and $J_b=1-K_b$ for their inner boundary bands. The spatial component of the loss is
 \begin{equation}
 \begin{aligned}
  P={}&0.35 C+0.15 B_s\\
@@ -492,7 +498,7 @@ $P$ alone & 101 & 103\\
 \end{tabular}
 \end{table}
 
-On the held-out scenes, the score agreed with SSIM in 102 of 110 comparisons, 27.5\% more often than the weighted sum. It also distinguished flicker from a constant offset of equal amplitude.
+The proposed score agreed with SSIM in 102 of 110 held-out comparisons, 27.5\% more often than the weighted sum and one agreement fewer than the spatial term alone. The temporal term also distinguished flicker from a constant colour offset of equal amplitude.
 
 \section{Conclusion}
 Our method combines low-rank adaptation of CASPER-Wan with an initial fill and a final colour correction derived from aligned frames. The lower bound on the gain from correction was positive for 41 of the 50 VORD clips.
@@ -508,7 +514,7 @@ The annotations separate the hidden part of the retained object from the backgro
 \raggedright
 \urlstyle{same}
 \bibitem{vord} VORD, “Camera-captured split,” Hugging Face, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/zangxh/VORD}
-\bibitem{map} A.~A. Kozhukhov and P.~D. Khoner, “Mapping a vehicle's surroundings from a video sequence,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Student Research Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 30 Dec. 2023, vol.~1, pp.~22--27 (in Russian). EDN BXVECN.
+\bibitem{board} P.~S. Chikin and M.~V. Zaytsev, “A chess assistant based on computer vision,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Scientific and Technological Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 26 Dec. 2025, vol.~5, 2026, pp.~130--138 (in Russian). EDN WGMRPT.
 \bibitem{newson} A.~Newson, A.~Almansa, M.~Fradet et al., “Video inpainting of complex scenes,” \emph{SIAM Journal on Imaging Sciences}, vol.~7, no.~4, pp.~1993--2019, 2014. \href{https://doi.org/10.1137/140954933}{doi: 10.1137/140954933}.
 \bibitem{e2} Z.~Li, C.-Z.~Lu, J.~Qin et al., “Towards an end-to-end framework for flow-guided video inpainting,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2022, pp.~17541--17550. \href{https://doi.org/10.1109/CVPR52688.2022.01704}{doi: 10.1109/CVPR52688.2022.01704}.
 \bibitem{prop} S.~Zhou, C.~Li, K.~C.~K. Chan and C.~C. Loy, “ProPainter: Improving propagation and transformer for video inpainting,” in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis.}, 2023, pp.~10443--10452. \href{https://doi.org/10.1109/ICCV51070.2023.00961}{doi: 10.1109/ICCV51070.2023.00961}.
@@ -516,8 +522,8 @@ The annotations separate the hidden part of the retained object from the backgro
 \bibitem{lee} Y.-C.~Lee, E.~Lu, S.~Rumbley et al., “Generative Omnimatte: Learning to decompose video into layers,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2025, pp.~12522--12532. \href{https://doi.org/10.1109/CVPR52734.2025.01168}{doi: 10.1109/CVPR52734.2025.01168}.
 \bibitem{casper} Generative Omnimatte, “CASPER model weights and inference,” GitHub, accessed 26 Dec. 2026. \url{https://github.com/gen-omnimatte/gen-omnimatte-public}
 \bibitem{rose} C.~Miao, Y.~Feng, J.~Zeng et al., “ROSE: Remove objects with side effects in videos,” \emph{Advances in Neural Information Processing Systems}, vol.~38, pp.~165601--165623, 2025. \href{https://doi.org/10.52202/085713-4988}{doi: 10.52202/085713-4988}.
-\bibitem{lora} E.~J. Hu, Y.~Shen, P.~Wallis et al., “LoRA: Low-rank adaptation of large language models,” in \emph{International Conference on Learning Representations}, 2022, accessed 26 Dec. 2026. \url{https://arxiv.org/abs/2106.09685}
-\bibitem{furniture} S.~Askari Hemmat, “Using synthetic data from Unreal Engine to train a furniture segmentation model,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Student Research Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 30 May 2025, vol.~4, pp.~13--16 (in Russian). EDN FMSJUI.
+\bibitem{lora} E.~J. Hu, Y.~Shen, P.~Wallis et al., “LoRA: Low-rank adaptation of large language models,” arXiv:2106.09685, 2021, accessed 26 Dec. 2026. \url{https://arxiv.org/abs/2106.09685}
+\bibitem{furniture} S.~Askari Hemmat, “Using synthetic data from Unreal Engine to train a furniture segmentation model,” in \emph{Artificial Intelligence in Industrial, Commercial, Medical and Financial Applications}, Proc. Scientific and Technological Seminar, Department of Engineering Cybernetics, MISIS University, Moscow, 30 May 2025, vol.~4, pp.~13--16 (in Russian). EDN FMSJUI.
 \bibitem{provepaper} F.~Li, S.~You, J.~Hu et al., “PROVE: A Perceptual RemOVal cohErence Benchmark for Visual Media,” arXiv:2605.14534, 2026, accessed 26 Dec. 2026. \url{https://arxiv.org/abs/2605.14534}
 \bibitem{boundary} B.~Cheng, R.~Girshick, P.~Doll\'ar et al., “Boundary IoU: Improving object-centric image segmentation evaluation,” in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2021, pp.~15329--15337. \href{https://doi.org/10.1109/CVPR46437.2021.01508}{doi: 10.1109/CVPR46437.2021.01508}.
 \bibitem{data} A.~K. Miroshnichenko and P.~I. Ibragimov, “Selective object removal in video,” dataset of paired scenes, controlled occlusions and annotated real videos, Hugging Face, 2026, accessed 26 Dec. 2026. \url{https://huggingface.co/datasets/r0shn1ch/cv-article-remove-objects}
