@@ -1,0 +1,30 @@
+{
+  "weights": {
+    "hint_lora": "fit/hinted/176.safetensors",
+    "synthetic": "fit/syn/4320.safetensors",
+    "lora": "fit/feedback/176.safetensors"
+  },
+  "sha256": {
+    "fit/hinted/176.safetensors": "dcd59da7158cb834e23bfa6f94f57ebc3c0b3fe0b884dca251c99f8786eb0bd8",
+    "fit/syn/4320.safetensors": "836bb7e3f45cb2908a6728fbc1a5f7333275e1ce34acd7158a6ecd21458d32e2",
+    "fit/feedback/176.safetensors": "01290422b40ffbada30d7e43ace41d063c2b2b84a2e2ec10b2a466d86d8238c9",
+    "learn.py": "d513b80332625635028c9b7fab86709652eda763328e76d4979a3d170ff5a134",
+    "rollout.py": "6a205ed0e5062e5e702c1dc3bed2ad72e957a41a2d16c1bc60e0f504b811420f",
+    "evaluate.py": "0b57a991822b32d345b304be065bfa06abfdb5b5ff3eaa185e3e5d7a198f7c18",
+    "wan.py": "9071c8b6d9c9482fc93dfc93df2596268b9c32370ea8c2403df57f5263813775",
+    "stats.py": "841ed7a0de9054c23a365a49b2f2d127cc6557db9a3772caa08970fa92ed89af",
+    "temporal.py": "1e7ebc1b2fb945d9fe6991dbe55df04ba1db05b1408b99f75ae645c5c658723e",
+    "protocol.md": "3540505a607287dc7318dbb70e985821eb1dcbe8d4e240c7df7c9564b7337e75",
+    "fullmethod.py": "c84dbafee54fef4f5eb0afbd833098b1d7e4dae0d3a9192fcdef1117eff06bf9",
+    "hinting.py": "6caff92c3e56be8db90d0e6785177c4cbee7915fc805ce42ec8e07266fdf14a7",
+    "hinttrain.py": "de1502eca0a1f0fec51e88258f218e2f0bf6f61c4325afeccc21ed45cdfaf994",
+    "bg.safetensors": "5337455ff510d5edd4598424fc8c08afcc6a993b8d47dee8fbcf64196b57c402",
+    "consensus.py": "b267a74fde52158df68fffa6e96aa71d20b250ca1e674ff1a4295756b810de95",
+    "quantile.py": "1a81a83145b4dbc58d21f8563f932c9bd96493c03c04d70ea5cadcb74187d2a3",
+    "test_inputs.py": "b26c8f12b01d4208ad4aca1033e9726a4d8554811b6e10269fb415e2bf3b7f46",
+    "infer.py": "b8935279bdfca802f2f50be7cdf813a78bef0d4b94356ac595ec434ff3883038"
+  },
+  "steps": 16,
+  "width": 11,
+  "seed": 5105
+}

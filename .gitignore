@@ -1,0 +1,8 @@
+build/
+*.aux
+*.log
+*.out
+__pycache__/
+.ci-fontcheck/
+/temporal/
+/quantiles/
