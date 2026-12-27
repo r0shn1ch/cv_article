@@ -48,7 +48,7 @@ Geometry sometimes identifies a hidden detail. In chess images, visible grid int
 
 Searching for similar patches across consecutive frames~\cite{newson} can reproduce a repeating texture. For lettering, a similar patch may contain a different character. Preserving the inscription requires precise point correspondences.
 
-E$^2$FGVI~\cite{e2} jointly learns flow completion, feature propagation and image synthesis. ProPainter~\cite{prop} propagates pixels and features across frames, then refines the result with attention. Even with accurate alignment, a moving shadow can change a point's brightness. The dispersion of observations therefore matters when estimating colour.
+E$^2$FGVI~\cite{e2} jointly learns flow completion, feature propagation and image synthesis. ProPainter~\cite{prop} propagates pixels and features across frames, then refines the result with attention. Even with accurate alignment, a moving shadow can change a point's brightness. We measure this variation by the median and 78th percentile of absolute deviations from the median colour. As these values increase, the correction gives less weight to observations and relies more on the network prediction.
 
 \subsection{Amodal completion and object removal}
 Amodal completion aims to reconstruct an entire object from its visible part. To train TACO~\cite{taco}, the authors artificially occlude parts of the input video and use the original footage as the reference. Selective removal gives rise to two tasks in the same scene. Removing the nearer object reveals part of the farther one. Removing the farther object requires preserving the outline of the nearer one.
@@ -60,7 +60,7 @@ A diffusion network can fill regions hidden in every frame. When a region become
 \subsection{Reference videos and evaluation regions}
 A 3D scene lets us reproduce camera and object trajectories exactly. For furniture segmentation, annotators used colour and boundary cues to outline objects in rendered interiors~\cite{furniture}. Object removal also requires a reference view of the region behind the object. We obtain this view by rendering the same scene again with that object removed.
 
-PROVE~\cite{provepaper} evaluates how well a reconstructed region fits its surroundings and how it changes between frames. Comparing masks in a narrow band along their boundaries~\cite{boundary} reveals discrepancies between shapes with similar areas. We measure colour error in the hidden region separately from boundary agreement for the whole object. We assess colour stability along point trajectories.
+PROVE~\cite{provepaper} evaluates how well a reconstructed region fits its surroundings and how it changes between frames. Comparing masks in a narrow band along their boundaries~\cite{boundary} reveals discrepancies between shapes with similar areas. We measure colour error in the hidden region separately from boundary agreement for the whole object. Masked colour error measures the magnitude of the deviation from the reference. To detect flicker, we measure the absolute change in that deviation along a point track over 1, 4 and 16 frames. A constant bias cancels out, whereas a sign reversal increases the absolute difference.
 
 \section{Problem Formulation}
 The input consists of a video $X$ and a mask $M$ of the visible part of object $A$, which is to be removed. Object $B$ should remain in the video. The reference video $Y$ shows the same scene without $A$. The camera and all remaining objects follow identical trajectories in both videos. The mask $S$ identifies $B$ in the reference. We use $Y$ and $S$ to evaluate the output $\widehat Y$. Neither is available to the model at inference.
@@ -202,7 +202,7 @@ For validation, we selected 12 scenes with different environment configurations.
 
 After one epoch, mean $L_v$ across the 24 tasks had fallen by 25.37\%. The loss decreased for both removal tasks in every validation scene. After the first 864 examples, the mean reduction was already 18.33\%.
 
-We used ten of fifteen public videos for training and five to check the annotations. We either reconstructed the background from neighbouring frames or pasted a cut-out object onto another video, keeping the original as the reference. Alternative crops accounted for 171 of 350 examples. Each recording belonged to one split.
+We used ten of fifteen public videos for training. We either reconstructed the background from neighbouring frames or pasted a cut-out object onto another video, keeping the original as the reference. Alternative crops accounted for 171 of 350 examples. We checked ten video pairs from the five held-out recordings. All 330 frames had nonempty masks. We inspected every eighth frame starting with the first. The mask followed the intended object in all 50 frames inspected.
 
 We trained two independent adapters on real footage, one on the input video and one on the video with prefilled masks. On odd-numbered examples the model predicted velocity from a noisy reference latent. On even-numbered examples it started from noise. After several generation steps, we measured reconstruction error in the reference latent and its temporal differences.
 
@@ -219,7 +219,7 @@ Let $a_i^+$ be the maximum value of $a$ in a $3\times3$ neighbourhood at the sam
 \end{equation}
 We used $s=0.25$ and $s=0.5$ and backpropagated only through the final generation step. We averaged gradients over up to four examples per update. Each parameter used an adaptive step based on moving averages of the gradient and its square, with decoupled weight decay.
 
-Before colour correction, we compared checkpoints after 176 and 350 real-video examples on 34 clips from PROVE-M~\cite{prove}. We divided the mean errors inside and outside the mask and in frame-to-frame changes by their counterparts with the same initial fill and no adapter. The checkpoint after 176 examples (44 updates) gave the smaller weighted sum with respective weights of 0.65, 0.15 and 0.20.
+Before colour correction, we compared checkpoints after 176 and 350 real-video examples on 34 clips from PROVE-M~\cite{prove}. We divided the mean errors inside and outside the mask and in frame-to-frame changes by their counterparts with the same initial fill and no adapter. With respective weights of 0.65, 0.15 and 0.20, the sum was 1.00002 after 176 examples (44 updates) and 1.00062 after 350. We selected the earlier checkpoint because its score was 0.060\% lower.
 
 \subsection{Comparison on real videos}
 We evaluated the method on 50 pairs of VORD videos. Each pair consists of the input and a reference showing the scene without the selected object. We held these videos out of training and parameter selection. We sampled 33 evenly spaced frames from each video at $256\times144$ pixels, swapping width and height for portrait videos.
